@@ -21,7 +21,7 @@ The same day the reviewer limited this implementation to source code and unit te
 
 ## 4. Windowed analysis
 
-- [ ] 4.1 Add window arithmetic, watermark planning and the outlier statistics as pure functions; verify unit tests cover boundaries, the settle delay, the first run, the lookback, the run limit, Bad and null values, fewer than ten values and zero deviation
+- [x] 4.1 Add window arithmetic, watermark planning and the outlier statistics as pure functions; verify unit tests cover boundaries, the settle delay, the first run, the lookback, the run limit, Bad and null values, fewer than ten values and zero deviation
 - [ ] 4.2 Add the transactional window writer and the scheduled flow with retries and a run summary; verify integration tests against TimescaleDB cover missed windows, an ingestion outage longer than the lookback, one lagging Asset, a late Measurement, a crash between windows and an unreachable database whose error shows no password
 - [ ] 4.3 Add the backfill deployment; verify integration tests cover a repeated backfill, an unchanged watermark, a concurrent scheduled run on the same window, an interval beyond retention, a naive time and a window without Measurements
 - [ ] 4.4 Document the schedule, watermark, lookback, late data, backfill, retry and overlap behaviour with example SQL for the results; verify the SQL runs as a reader login
