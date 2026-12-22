@@ -46,6 +46,8 @@ M10 was accepted by the reviewer on 2026-10-31 through [PR #14](https://github.c
 
 M11 started on 2026-10-31 from backlog [issue #8](https://github.com/quenzvezda/Telemetrix/issues/8). The reviewer asked for implementation to completion using the agent's recommendation for each open decision; those recommendations are recorded for review in [ADR-0019](docs/adr/0019-ship-a-python-query-sdk-first.md) (Python first, .NET deferred), [ADR-0020](docs/adr/0020-stable-query-api-with-half-open-utc-intervals-and-keyset-pages.md) and [ADR-0021](docs/adr/0021-read-only-reader-role-and-external-credentials.md). Final acceptance and archival remain the reviewer's.
 
+On 2026-12-22 the reviewer approved merging [PR #15](https://github.com/quenzvezda/Telemetrix/pull/15) before the manual checks, so that M11 does not block the remaining backlog; all seven PR checks pass. M11 is not accepted yet: it stays *In review* and its change unarchived until the checks in the [review package](docs/m11-review.md) pass (task 6.1), at the latest during the next milestone.
+
 NFR-13 (tests) is not a milestone: every change lands its own unit and integration tests, and CI (`.github/workflows/ci.yml`) stays green.
 
 ## Open decisions

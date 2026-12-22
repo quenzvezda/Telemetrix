@@ -18,9 +18,15 @@ On 2026-10-31 the reviewer asked for issue #8 to be implemented to completion, a
 ## 4. Verification against TimescaleDB
 
 - [x] 4.1 Add the integration suite (container with `init.sql` and all migrations, reader login, seeded data); verify `python -m pytest sdk/python/tests/integration` covers Tag metadata, Asset/interval Measurements, boundaries, offsets, Quality filters, null/Bad/empty, 25,000-row streaming, concurrent inserts, cursor mismatch, Rollups, Gaps, missing migrations, timeout, cancellation, missing privilege, unreachable host, owner warning and read-only session
-- [ ] 4.2 Add the `python-sdk` CI job (build the wheel, install into a clean environment, run unit and integration tests); verify the job passes on the PR
+- [x] 4.2 Add the `python-sdk` CI job (build the wheel, install into a clean environment, run unit and integration tests); verify the job passes on the PR
 
 ## 5. Documentation and milestone verification
 
 - [x] 5.1 Write the SDK README (installation, reader login, configuration, query semantics, errors, compatibility and versioning, deferred .NET) and add a notebook and a post-storage analysis example; verify `python -m pytest sdk/python/tests/integration -k examples` runs both examples against the seeded database
 - [x] 5.2 Verify the M11 "Done when" criterion: a separate consumer installs the wheel and queries Tag metadata, Asset Measurements with a Quality filter and Rollups as a reader login; record the review package in `docs/m11-review.md`, run the full Release .NET suite with zero warnings and open the PR
+
+## 6. Reviewer acceptance (deferred)
+
+On 2026-12-22 the reviewer approved merging PR #15 before the manual checks. This task stays open, and the change unarchived, until they pass.
+
+- [ ] 6.1 Reviewer runs the manual checks in `docs/m11-review.md` section 4 against the running stack and accepts the result; at the latest during the next milestone
