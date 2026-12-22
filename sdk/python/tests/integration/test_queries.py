@@ -70,7 +70,10 @@ def test_quality_filter(client):
 def test_offsets_select_the_same_instants(client):
     jakarta = timezone(timedelta(hours=7))
     utc_page = client.measurements(BOUNDARY, BOUNDARY + timedelta(minutes=2), asset_id="Pump01")
-    local_page = client.measurements(BOUNDARY.astimezone(jakarta), "2026-10-01T17:02:00+07:00", asset_id="Pump01")
+    local_end = (BOUNDARY + timedelta(minutes=2)).astimezone(jakarta).isoformat()
+    local_page = client.measurements(BOUNDARY.astimezone(jakarta), local_end, asset_id="Pump01")
+
+    assert local_end.endswith("T17:02:00+07:00")
 
     assert utc_page.items == local_page.items
     assert len(utc_page) == 5
