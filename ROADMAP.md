@@ -49,7 +49,7 @@ M11 started on 2026-10-31 from backlog [issue #8](https://github.com/quenzvezda/
 
 On 2026-12-22 the reviewer approved merging [PR #15](https://github.com/quenzvezda/Telemetrix/pull/15) before the manual checks, so that M11 does not block the remaining backlog; all seven PR checks pass. M11 is not accepted yet: it stays *In review* and its change unarchived until the checks in the [review package](docs/m11-review.md) pass (task 6.1), at the latest during the next milestone.
 
-M12 started on 2026-12-22 from backlog [issue #9](https://github.com/quenzvezda/Telemetrix/issues/9). The [plan](openspec/changes/add-prefect-workflows/) awaits the reviewer's approval before implementation. The deferred M11 manual checks are part of its final verification.
+M12 started on 2026-12-22 from backlog [issue #9](https://github.com/quenzvezda/Telemetrix/issues/9). The [plan](openspec/changes/add-prefect-workflows/) is being implemented with source code and local unit tests only; the reviewer excluded container tests on 2026-12-22, so tasks that need Docker or TimescaleDB stay open. The deferred M11 manual checks are part of its final verification.
 
 NFR-13 (tests) is not a milestone: every change lands its own unit and integration tests, and CI (`.github/workflows/ci.yml`) stays green.
 
@@ -59,7 +59,7 @@ No open decisions remain. D5 was resolved after the approved M8 measurement chec
 
 ## Resolved decisions
 
-- M12 design (issue #9): one serving runner container with SQLite metadata, polling with a per-Asset watermark, and dedicated analysis tables with their own writer role. Chosen by the reviewer on 2026-12-22; to be recorded as ADR-0022–0024 in task 1.1.
+- M12 design (issue #9): one serving runner container with SQLite metadata, polling with a per-Asset watermark, and dedicated analysis tables with their own writer role. Chosen by the reviewer on 2026-12-22; see [ADR-0022](docs/adr/0022-run-post-storage-workflows-in-an-optional-prefect-bundle.md), [ADR-0023](docs/adr/0023-poll-closed-windows-with-a-per-asset-watermark.md) and [ADR-0024](docs/adr/0024-store-analysis-results-in-dedicated-tables.md).
 
 - M11 design (issue #8): a Python package `telemetrix-query` first with .NET deferred (ADR-0019), a typed query API with half-open UTC intervals and keyset pages and no SQL escape hatch (ADR-0020), a `telemetrix_reader` role from migration 004 with read-only SDK sessions and external credentials (ADR-0021). Recommended by the agent at the reviewer's request; pending review.
 

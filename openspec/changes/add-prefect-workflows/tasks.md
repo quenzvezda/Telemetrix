@@ -2,9 +2,11 @@
 
 On 2026-12-22 the reviewer chose one serving container, SQLite metadata, polling with a watermark, and dedicated analysis tables. The remaining details in `design.md` are the agent's recommendations, for review with this plan.
 
+The same day the reviewer limited this implementation to source code and unit tests that run on a machine without Docker. Container tests are not run, so a task whose verification needs Docker or TimescaleDB stays unchecked, with a note on what exists, until someone runs that verification.
+
 ## 1. Decisions
 
-- [ ] 1.1 Record ADR-0022 (optional Prefect bundle), ADR-0023 (watermark polling) and ADR-0024 (analysis tables and writer role), the CONTEXT.md terms (Workflow, Window, Watermark, Analysis result) and FR-60–FR-63 in the design document; verify `npx -y @fission-ai/openspec@1.14.3 validate add-prefect-workflows --strict` passes
+- [x] 1.1 Record ADR-0022 (optional Prefect bundle), ADR-0023 (watermark polling) and ADR-0024 (analysis tables and writer role), the CONTEXT.md terms (Workflow, Window, Watermark, Analysis result) and FR-60–FR-63 in the design document; verify `npx -y @fission-ai/openspec@1.14.3 validate add-prefect-workflows --strict` passes
 
 ## 2. Orchestration bundle
 

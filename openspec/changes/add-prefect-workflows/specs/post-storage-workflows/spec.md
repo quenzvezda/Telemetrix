@@ -69,7 +69,7 @@ The example flow SHALL read Measurements only through the Query SDK, in half-ope
 - **THEN** the first counts towards that window and the second towards the next
 
 ### Requirement: Windowed outlier summary
-For each Tag with Measurements in a window the example SHALL store the counts by Quality and of null values, the minimum, maximum, mean, median and median absolute deviation of Good values, and the number of Good values whose robust z-score exceeds a threshold. When a Tag has fewer than ten Good values or no deviation, the outlier count SHALL be null rather than zero (FR-62).
+For each Tag with Measurements in a window the example SHALL store the counts by Quality and of null values, the minimum, maximum, mean, median and median absolute deviation of Good values, and the number of Good values whose robust z-score exceeds a threshold. When a Tag has fewer than ten Good values or a median absolute deviation of zero, the outlier count SHALL be null rather than zero (FR-62).
 
 #### Scenario: Outlier counted
 - **WHEN** a window holds normally varying Good values and one Good value far outside them
