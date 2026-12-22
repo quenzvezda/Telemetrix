@@ -72,9 +72,19 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
-      - run: python -m pip install ./sdk/python "./deploy/workflows[test]"
-      # Unit tests only; the container tests of M12 task 5.1 are still open.
-      - run: python -m pytest deploy/workflows/tests/unit -v
+      # The plugin shows failures as annotations on the run page.
+      - run: python -m pip install ./sdk/python "./deploy/workflows[test]" pytest-github-actions-annotate-failures==0.4.3
+      # Integration tests use testcontainers; Docker is available on ubuntu-latest runners.
+      - run: python -m pytest deploy/workflows/tests -v
+
+  workflows-review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start the Prefect bundle and kill its runner during a run
+        shell: pwsh
+        run: ./scripts/Test-M12Workflows.ps1
 
   delivery-review:
     runs-on: ubuntu-latest

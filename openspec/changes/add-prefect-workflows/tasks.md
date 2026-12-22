@@ -4,6 +4,8 @@ On 2026-12-22 the reviewer chose one serving container, SQLite metadata, polling
 
 The same day the reviewer limited this implementation to source code and unit tests that run on a machine without Docker. Container tests are not run, so a task whose verification needs Docker or TimescaleDB stays unchecked, with a note on what exists, until someone runs that verification.
 
+Later that day the reviewer approved writing the container tests and the smoke test, to be run by CI instead of on the local machine.
+
 ## 1. Decisions
 
 - [x] 1.1 Record ADR-0022 (optional Prefect bundle), ADR-0023 (watermark polling) and ADR-0024 (analysis tables and writer role), the CONTEXT.md terms (Workflow, Window, Watermark, Analysis result) and FR-60–FR-63 in the design document; verify `npx -y @fission-ai/openspec@1.14.3 validate add-prefect-workflows --strict` passes

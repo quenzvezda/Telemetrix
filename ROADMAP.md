@@ -49,7 +49,7 @@ M11 started on 2026-10-31 from backlog [issue #8](https://github.com/quenzvezda/
 
 On 2026-12-22 the reviewer approved merging [PR #15](https://github.com/quenzvezda/Telemetrix/pull/15) before the manual checks, so that M11 does not block the remaining backlog; all seven PR checks pass. M11 is not accepted yet: it stays *In review* and its change unarchived until the checks in the [review package](docs/m11-review.md) pass (task 6.1), at the latest during the next milestone.
 
-M12 started on 2026-12-22 from backlog [issue #9](https://github.com/quenzvezda/Telemetrix/issues/9). The [plan](openspec/changes/add-prefect-workflows/) is being implemented with source code and local unit tests only; the reviewer excluded container tests on 2026-12-22, so tasks that need Docker or TimescaleDB stay open. The deferred M11 manual checks are part of its final verification.
+M12 started on 2026-12-22 from backlog [issue #9](https://github.com/quenzvezda/Telemetrix/issues/9). The [plan](openspec/changes/add-prefect-workflows/) is being implemented on a machine without Docker, so on 2026-12-22 the reviewer approved running the container tests and the bundle smoke test in CI only. The deferred M11 manual checks are part of its final verification.
 
 NFR-13 (tests) is not a milestone: every change lands its own unit and integration tests, and CI (`.github/workflows/ci.yml`) stays green.
 

@@ -89,7 +89,7 @@ The window length is part of both keys, so changing it starts a new series inste
 - Unit: window arithmetic, watermark planning, statistics, flow discovery.
 - Integration: TimescaleDB container with all migrations and a generated workflow login; covers late data, outage, crash, overlap, backfill and permissions.
 - Bundle smoke test: `scripts/Test-M12Workflows.ps1` builds and starts the bundle under its own Compose project and volumes, triggers a run, restarts the runner and checks results and history.
-- CI job `python-workflows` runs all three.
+- CI job `python-workflows` runs the unit and integration tests; job `workflows-review` runs the smoke test.
 
 ## Risks / Trade-offs
 

@@ -172,4 +172,8 @@ python -m pip install ./sdk/python "./deploy/workflows[test]"
 python -m pytest deploy/workflows/tests/unit
 ```
 
-The unit tests need Python 3.11 to 3.14 and no Docker. The flow tests start a temporary Prefect server. Prefect is pinned to the same version in `pyproject.toml`, `Dockerfile` and `deploy/docker-compose.yml`; a test keeps them equal.
+The unit tests need Python 3.11 to 3.14 and no Docker. `deploy/workflows/tests/integration` runs the same code against a disposable TimescaleDB and needs Docker. The flow tests start a temporary Prefect server.
+
+`scripts/Test-M12Workflows.ps1` builds and starts the whole bundle in its own Compose project, follows this README and kills the runner during a run. It needs Docker and the free ports 4200 and 5432. CI runs all of them.
+
+Prefect is pinned to the same version in `pyproject.toml`, `Dockerfile` and `deploy/docker-compose.yml`; a test keeps them equal.
