@@ -89,6 +89,10 @@ function Write-Annotation([string]$Level, [string]$Message) {
     }
 }
 
+function Format-Utc([DateTimeOffset]$Time) {
+    $Time.UtcDateTime.ToString('yyyy-MM-ddTHH:mm:ssZ', [Globalization.CultureInfo]::InvariantCulture)
+}
+
 function Assert-That([bool]$Condition, [string]$Message) {
     if (-not $Condition) { throw "Check failed: $Message" }
     Write-Host "ok: $Message"
@@ -131,13 +135,13 @@ def deployments():
     return [tick.to_deployment("every-15-seconds", interval=15), slow.to_deployment("manual")]
 '@ | Set-Content -Path (Join-Path $flowDirectory 'review.py') -Encoding ascii
 
-    # Without the profile and without any setting.
-    foreach ($name in $settings) { [Environment]::SetEnvironmentVariable($name, $null) }
+    # Without the profile and without the workflow setting. The stack itself needs the database password.
+    $env:POSTGRES_PASSWORD = [Guid]::NewGuid().ToString('N')
+    Remove-Item Env:WORKFLOWS_DB_PASSWORD -ErrorAction SilentlyContinue
     $services = @(& docker compose --env-file $emptyEnvironment -f $composeFile config --services)
     Assert-That ($LASTEXITCODE -eq 0 -and $services -contains 'timescaledb') 'the default stack needs no workflow setting'
     Assert-That (-not ($services -match 'prefect|workflow')) 'the default stack has no workflow service'
 
-    $env:POSTGRES_PASSWORD = [Guid]::NewGuid().ToString('N')
     $workflowPassword = [Guid]::NewGuid().ToString('N')
     Invoke-ReviewCompose --profile workflows build workflow-runner
     $previous = $ErrorActionPreference
@@ -150,6 +154,8 @@ def deployments():
     # The documented set-up, with a generated password instead of the prompt.
     $env:WORKFLOWS_DB_PASSWORD = $workflowPassword
     Invoke-ReviewCompose up -d --wait timescaledb
+    # The health check also passes while the image initialises, when only the Unix socket is open.
+    Wait-Until 'TimescaleDB to accept TCP connections' 60 { Invoke-ReviewCompose exec -T timescaledb pg_isready -h 127.0.0.1 -U telemetry -d telemetry } | Out-Null
     Invoke-ReviewCompose --profile migrations run --rm -T db-migrate
     Invoke-Sql 'CREATE ROLE workflows LOGIN IN ROLE telemetrix_analysis_writer'
     Invoke-Sql "ALTER ROLE workflows PASSWORD '$workflowPassword'"
@@ -178,10 +184,10 @@ def deployments():
 
     $end = [DateTimeOffset]::UtcNow
     $backfill = Start-Deployment 'outlier-summary-backfill/manual' @(
-        '-p', "start=$($end.AddMinutes(-30).ToString('yyyy-MM-ddTHH:mm:ssZ'))", '-p', "end=$($end.ToString('yyyy-MM-ddTHH:mm:ssZ'))", '-p', 'asset_id=Pump01')
+        '-p', "start=$(Format-Utc $end.AddMinutes(-30))", '-p', "end=$(Format-Utc $end)", '-p', 'asset_id=Pump01')
     Wait-Run $backfill 'COMPLETED' | Out-Null
     $rejected = Start-Deployment 'outlier-summary-backfill/manual' @(
-        '-p', "start=$($end.AddDays(-60).ToString('yyyy-MM-ddTHH:mm:ssZ'))", '-p', "end=$($end.ToString('yyyy-MM-ddTHH:mm:ssZ'))")
+        '-p', "start=$(Format-Utc $end.AddDays(-60))", '-p', "end=$(Format-Utc $end)")
     Assert-That ((Wait-Run $rejected 'FAILED').state.message -match 'earliest allowed start') 'a backfill beyond the retention is rejected'
 
     # The flow from the README, added to a running bundle.
@@ -202,7 +208,7 @@ def deployments():
 
     Invoke-ReviewCompose --profile workflows kill -s SIGKILL workflow-runner
     Invoke-ReviewCompose --profile workflows up -d --force-recreate --wait prefect-server workflow-runner
-    $recreated = [DateTimeOffset]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ')
+    $recreated = Format-Utc ([DateTimeOffset]::UtcNow)
     $tick = Wait-Deployment 'review-tick/every-15-seconds'
     $filter = @{
         deployments = @{ id = @{ any_ = @($tick.id) } }
@@ -238,7 +244,11 @@ finally {
     if ($reviewProject -notmatch '^telemetrix-m12-[0-9a-f]{12}$') { throw 'Refusing cleanup of an unexpected project.' }
     & docker compose -p $reviewProject --env-file $emptyEnvironment -f $composeFile -f $overrideFile --profile workflows --profile migrations down -v --remove-orphans --rmi local
     $cleanupExit = $LASTEXITCODE
-    foreach ($name in $settings) { [Environment]::SetEnvironmentVariable($name, $savedSettings[$name]) }
+    foreach ($name in $settings) {
+        # An empty variable left behind would hide the value in deploy/.env.
+        if ($null -eq $savedSettings[$name]) { Remove-Item "Env:$name" -ErrorAction SilentlyContinue }
+        else { [Environment]::SetEnvironmentVariable($name, $savedSettings[$name]) }
+    }
     Pop-Location
     Remove-Item -Recurse -Force $workDirectory -ErrorAction SilentlyContinue
     if ($cleanupExit -ne 0) { throw 'Review resource cleanup failed.' }
