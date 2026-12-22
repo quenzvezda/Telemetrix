@@ -20,7 +20,7 @@ The same day the reviewer limited this implementation to source code and unit te
 ## 3. Result storage
 
 - [ ] 3.1 Add `005_analysis.sql` with both tables and the writer role; verify with a .NET integration test that it applies twice, that the writer can upsert results and watermarks but cannot write `measurement` or delete results, and that a reader can only select them
-  - Status 2026-12-22: Written: the migration; its syntax passes the PostgreSQL parser. Open: applying it, and the .NET integration test, which is not written.
+  - Status 2026-12-22: Written: the migration; the existing .NET migration tests applied it twice to TimescaleDB in CI run 42. Open: the permission checks in a .NET integration test, which is not written.
 - [ ] 3.2 Document creating the workflow login and its password in the README and `deploy/.env.example`; verify the runner connects with a login created by following those steps
   - Status 2026-12-22: Written. Open: following the steps against the database.
 
@@ -37,5 +37,5 @@ The same day the reviewer limited this implementation to source code and unit te
 ## 5. Milestone verification
 
 - [ ] 5.1 Add `scripts/Test-M12Workflows.ps1` and the `python-workflows` CI job (unit, integration and bundle smoke test, including a runner killed mid-run and a restart that keeps history); verify the job passes on the PR
-  - Status 2026-12-22: Written: the CI job with unit tests only. Open: integration tests, the smoke script and a passing job on a PR.
+  - Status 2026-12-22: Written: the CI job with unit tests only, which passed in CI run 42. Open: integration tests and the smoke script.
 - [ ] 5.2 Verify the M12 "Done when" criterion on the running pipeline, including that Measurements keep arriving while the bundle is stopped; record measured resource use and the review package in `docs/m12-review.md`, with the deferred M11 checks (`add-query-sdk` task 6.1) as its first part, run the full Release .NET suite with zero warnings and open the PR
