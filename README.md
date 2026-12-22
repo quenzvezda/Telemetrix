@@ -16,6 +16,8 @@ M10 (accepted, [issue #7](https://github.com/quenzvezda/Telemetrix/issues/7)) ad
 
 M11 (in review, [issue #8](https://github.com/quenzvezda/Telemetrix/issues/8)) adds the read-only Python Query SDK `telemetrix-query`: notebooks and jobs query Tags, Measurements, one-minute Rollups and Gaps without writing SQL, as a login in the `telemetrix_reader` role from migration 004. A .NET package is deferred; see [sdk/python](sdk/python/README.md).
 
+M12 (in progress, [issue #9](https://github.com/quenzvezda/Telemetrix/issues/9)) adds an optional, self-hosted Prefect bundle that runs Python analysis on stored telemetry, with an outlier summary as the example. It is covered by unit tests only so far; see [deploy/workflows](deploy/workflows/README.md).
+
 See the [roadmap](ROADMAP.md) for progress and the [design document](docs/plant-telemetry-pipeline.md) for requirements.
 
 ## Architecture
@@ -478,6 +480,7 @@ docker compose -f deploy/docker-compose.yml ps -a
 | [scripts/Test-M4Delivery.ps1](scripts/Test-M4Delivery.ps1) | Isolated kill-under-load review harness |
 | [deploy/](deploy/) | Compose stack, database initialization, and Grafana provisioning |
 | [deploy/transformations/](deploy/transformations/README.md) | Python transformation registry, four example scripts and the script contract |
+| [deploy/workflows/](deploy/workflows/README.md) | Optional Prefect bundle for post-storage analysis: runner, example flow and tests |
 | [sdk/python/](sdk/python/README.md) | Read-only Python Query SDK `telemetrix-query`, its tests and examples |
 | [Design](docs/plant-telemetry-pipeline.md) | Architecture, data model, and FR/NFR requirements |
 | [Domain glossary](CONTEXT.md) | Shared vocabulary for samples, batches, assets, tags, quality, and gaps |
