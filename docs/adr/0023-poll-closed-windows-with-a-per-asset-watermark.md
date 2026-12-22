@@ -12,11 +12,14 @@ Every run also recomputes the windows in a lookback before the watermark. The lo
 
 Repeating a window is safe: its results are replaced and the watermark advances in one transaction, under a lock taken before the window is read. A run that waited for the lock therefore cannot overwrite a result with one computed from older data. Correctness does not depend on the orchestrator preventing overlapping runs.
 
+To save work, a scheduled run skips an Asset that another scheduled run is processing. It claims the Asset with a PostgreSQL session lock, which disappears with the connection, so a killed run never blocks the next one.
+
 ## Considered Options
 
 - **Recompute the last N windows without state** — simpler, but downtime longer than N windows needs a manual backfill.
 - **One watermark for all Assets** — a current Asset would move it past a lagging one.
 - **An event from the Transformer after storage** — reacts faster, but there is no atomic trigger between the database write and the offset commit; it needs an outbox in the write path (ADR-0003).
+- **Prefect's deployment concurrency limit instead of the Asset claim** — tested with Prefect 3.9.8: after the runner was killed, the run kept its slot and new runs were cancelled for the whole 90 seconds observed. Slot leases are kept in the server's memory while the slot count is persisted, so a server restart can leave the slot taken for good.
 - **Filter by ingest time** — finds late Measurements directly, but the Query SDK selects by source timestamp and `ingested_at` is not indexed.
 
 ## Consequences

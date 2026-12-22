@@ -67,7 +67,7 @@ One transaction on a separate psycopg connection, because SDK sessions are read-
 
 A window without Measurements writes nothing, so results outlive raw retention. The SDK's statement timeout bounds how long the lock is held.
 
-The scheduled deployment allows one run at a time and cancels a new run that collides, so runs do not pile up. This is only an optimisation: correctness comes from the lock and the upsert, and also holds for a flow started outside Prefect. Backfill is a separate deployment with parameters `start`, `end` and `asset_id`; it rejects a start older than 30 days, configurable for databases without retention. Tasks retry twice on connection errors and timeouts, not on invalid input or missing privileges.
+A scheduled run first claims the Asset with `pg_try_advisory_lock` on the store's connection and skips the Asset when another run holds it, so runs do not repeat each other's work. This is only an optimisation: correctness comes from the window lock and the upsert, and also holds for a flow started outside Prefect. Prefect's own deployment concurrency limit was planned first and rejected after a local test: a killed runner kept the slot and blocked the schedule (ADR-0023). Backfill is a separate deployment with parameters `start`, `end` and `asset_id`; it rejects a start older than 30 days, configurable for databases without retention. Tasks retry twice on connection errors and timeouts, not on invalid input or missing privileges.
 
 ### Outlier summary
 Statistics use Good, non-null values. An outlier has `0.6745 * |value - median| / MAD > 3.5`. With fewer than ten values or a MAD of 0 the count is null, which also covers on/off Tags such as `Running`. A run publishes a short table of processed windows as a Prefect artifact.
@@ -95,7 +95,7 @@ The window length is part of both keys, so changing it starts a new series inste
 
 - [A Measurement arrives for a window older than the lookback, for example after a dead-letter replay] → documented backfill; replay (issue #11) can later trigger one.
 - [Serving flow files loaded from a mounted folder may resolve paths differently in the run subprocess] → proven first, in task 2.1, before other work builds on it.
-- [A killed runner leaves a run shown as running and holding the concurrency slot] → the smoke test kills the runner mid-run and checks that a later scheduled run proceeds; the README documents cancelling a stale run.
+- [A killed runner leaves a run shown as running] → it holds no slot and its database locks end with its connection, so later runs proceed; the README documents cancelling the stale run.
 - [Flows are trusted code with database access] → least-privilege role, read-only mount, local-only port.
 - [SQLite limits concurrency] → acceptable for one runner; moving to PostgreSQL is a configuration change that starts a new history.
 - [Prefect minor releases can break compatibility] → one pinned version for server and runner, upgraded together.
