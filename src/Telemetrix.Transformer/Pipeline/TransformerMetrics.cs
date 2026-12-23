@@ -15,6 +15,7 @@ public sealed class TransformerMetrics : IDisposable
     private readonly Counter<long> transformationInputs;
     private readonly Counter<long> transformationOutputs;
     private readonly Counter<long> transformationSkips;
+    private readonly Counter<long> replays;
     private KeyValuePair<int, long>[] lag = [];
 
     public TransformerMetrics()
@@ -27,6 +28,7 @@ public sealed class TransformerMetrics : IDisposable
         transformationInputs = meter.CreateCounter<long>("telemetrix.transformation.samples.in", "{sample}");
         transformationOutputs = meter.CreateCounter<long>("telemetrix.transformation.samples.out", "{sample}");
         transformationSkips = meter.CreateCounter<long>("telemetrix.transformation.skipped", "{batch}");
+        replays = meter.CreateCounter<long>("telemetrix.replays.processed", "{batch}");
         meter.CreateObservableGauge("telemetrix.consumer.lag", () => Volatile.Read(ref lag)
             .Select(partition => new Measurement<long>(partition.Value,
                 new KeyValuePair<string, object?>("partition", partition.Key))), "{message}");
@@ -57,6 +59,7 @@ public sealed class TransformerMetrics : IDisposable
 
     public void TransformationSkipped(string reason) =>
         transformationSkips.Add(1, new KeyValuePair<string, object?>("reason", reason));
+    public void ReplayProcessed(string outcome) => replays.Add(1, new KeyValuePair<string, object?>("outcome", outcome));
     public void UpdateLag(IEnumerable<KeyValuePair<int, long>> partitions) => Volatile.Write(ref lag, partitions.ToArray());
     public void Dispose() => meter.Dispose();
 }
