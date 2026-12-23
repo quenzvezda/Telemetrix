@@ -23,13 +23,15 @@ SQL = REPO / "deploy" / "sql"
 IMAGE = "timescale/timescaledb:2.30.2-pg17"
 UTC = timezone.utc
 
-# Seeded instants; each test family owns its own interval so tests stay independent.
-BOUNDARY = datetime(2026, 10, 1, 10, 0, tzinfo=UTC)   # MotorTemperature: Good, Bad, null, Uncertain, Good at +60 s
-ROLLUP_MINUTE = datetime(2026, 10, 1, 11, 0, tzinfo=UTC)  # FlowRate: Good 10/20/30, Bad 999
-LARGE = datetime(2026, 10, 2, tzinfo=UTC)              # Tank01 Level: 25,000 Good, one per second
+# Seeded instants; each test family owns its own interval so tests stay independent. They are relative to today
+# because migration 001 installs a job that drops Measurements after 30 days, also while the tests run.
+FIRST_DAY = datetime.now(UTC).replace(hour=0, minute=0, second=0, microsecond=0) - timedelta(days=10)
+BOUNDARY = FIRST_DAY + timedelta(hours=10)       # MotorTemperature: Good, Bad, null, Uncertain, Good at +60 s
+ROLLUP_MINUTE = FIRST_DAY + timedelta(hours=11)  # FlowRate: Good 10/20/30, Bad 999
+LARGE = FIRST_DAY + timedelta(days=1)            # Tank01 Level: 25,000 Good, one per second
 LARGE_COUNT = 25_000
-GAP_DAY = datetime(2026, 10, 3, tzinfo=UTC)            # plant events
-PAGING = datetime(2026, 10, 4, tzinfo=UTC)             # Vibration rows for concurrent-insert paging
+GAP_DAY = FIRST_DAY + timedelta(days=2)          # plant events
+PAGING = FIRST_DAY + timedelta(days=3)           # Vibration rows for concurrent-insert paging
 
 
 @dataclass(frozen=True)

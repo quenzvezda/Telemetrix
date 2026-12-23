@@ -8,3 +8,4 @@
 **/pki
 artifacts
 TestResults
+**/.venv

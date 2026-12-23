@@ -94,3 +94,25 @@ _Avoid_: Client library, driver, API (there is no query service)
 **Reader role**:
 The `telemetrix_reader` database role that may only read telemetry tables. Consumer logins are members of it.
 _Avoid_: Read-only user, viewer
+
+## Workflows
+
+**Workflow**:
+A Python analysis that runs after telemetry is stored, on a schedule or on demand, and reads it through the Query SDK. It is separate from a transformation, which runs on one batch before storage.
+_Avoid_: Job, pipeline, script
+
+**Window**:
+A fixed UTC interval of source time, start included and end excluded, that a workflow analyses for one asset.
+_Avoid_: Bucket (that is a rollup's minute), period, batch
+
+**Watermark**:
+The end of the last window a workflow has processed for an asset, moved only by windows that held measurements.
+_Avoid_: Offset (that is Kafka's), checkpoint, cursor (that is the Query SDK's page position)
+
+**Backfill**:
+A requested run that recomputes the windows of a chosen interval without moving the watermark.
+_Avoid_: Replay (that re-processes batches), reprocess
+
+**Analysis result**:
+What a workflow stored for one tag and one window. Repeating the window replaces it.
+_Avoid_: Measurement, derived tag

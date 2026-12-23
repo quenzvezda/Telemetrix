@@ -184,6 +184,48 @@ services:
       timescaledb:
         condition: service_healthy
 
+  # Optional post-storage workflows (deploy/workflows/README.md); nothing depends on them (ADR-0022).
+  prefect-server:
+    profiles: [workflows]
+    image: prefecthq/prefect:3.9.8-python3.13
+    command: prefect server start --host 0.0.0.0
+    environment:
+      PREFECT_SERVER_UI_API_URL: http://localhost:4200/api
+      # The API has no login: local machine only, and no other web page may call it.
+      PREFECT_SERVER_API_CORS_ALLOWED_ORIGINS: http://localhost:4200
+      PREFECT_SERVER_ANALYTICS_ENABLED: "false"
+    ports: ["127.0.0.1:4200:4200"]
+    volumes:
+      # SQLite: run history, logs, deployments and schedules. Never in the telemetry database.
+      - prefect-data:/root/.prefect
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:4200/api/health', timeout=5)"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+      start_period: 60s
+
+  workflow-runner:
+    profiles: [workflows]
+    build:
+      context: ..
+      dockerfile: deploy/workflows/Dockerfile
+    environment:
+      PREFECT_API_URL: http://prefect-server:4200/api
+      TELEMETRIX_DATABASE_URL: postgresql://workflows@timescaledb:5432/telemetry
+      # Checked by the runner: a required variable here would stop the default stack from starting.
+      WORKFLOWS_DB_PASSWORD: "${WORKFLOWS_DB_PASSWORD:-}"
+    volumes:
+      # Flows are trusted code; mounted read-only.
+      - ./workflows/flows:/workflows/flows:ro
+    # A missing setting ends in a stopped container instead of an endless loop.
+    restart: on-failure:5
+    depends_on:
+      prefect-server:
+        condition: service_healthy
+      timescaledb:
+        condition: service_healthy
+
 volumes:
   edgebuffer:
   plantsim-secure-pki:
@@ -191,3 +233,4 @@ volumes:
   opc-plc-pki:
   kafkadata:
   tsdata:
+  prefect-data:

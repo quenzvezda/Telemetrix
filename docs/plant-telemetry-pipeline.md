@@ -221,6 +221,10 @@ IDs let you reference requirements from tests and commit messages. "Must" items 
 | FR-50 | Query SDK | Provide an installable Python package that queries plants, lines, assets, tags, measurements, rollups and gaps without SQL or transformer code; .NET deferred (ADR-0019) | Could |
 | FR-51 | Query SDK | Query half-open, timezone-aware source-time intervals with typed UTC results, bounded keyset pages or streaming, timeouts, cancellation and distinct errors (ADR-0020) | Could |
 | FR-52 | Database | Grant consumers SELECT only through the `telemetrix_reader` role (migration 004); SDK sessions are read-only and credentials stay outside the repository (ADR-0021) | Could |
+| FR-60 | Workflows | Provide an optional, self-hosted Prefect bundle whose metadata is separate from telemetry and that ingestion never depends on (ADR-0022) | Could |
+| FR-61 | Workflows | Let users add Python flows and dependencies, run them on demand or on a schedule, and inspect runs and logs (ADR-0022) | Could |
+| FR-62 | Workflows | Provide an example analysis over fixed UTC windows with a per-asset watermark, a lookback for late measurements, repeatable results and explicit backfill (ADR-0023) | Could |
+| FR-63 | Database | Store analysis results in dedicated tables written only through the `telemetrix_analysis_writer` role (migration 005); measurements stay read-only for workflows (ADR-0024) | Could |
 
 ## Non-functional requirements
 
@@ -265,6 +269,7 @@ Everything is free and runs in Docker on one machine. Use the current .NET LTS (
 | Dashboard | Grafana | PostgreSQL data source |
 | Tests | xUnit, Testcontainers for .NET | Real Kafka and Postgres in integration tests |
 | Query SDK | Python 3.11+, [psycopg 3](https://www.psycopg.org/psycopg3/) | `sdk/python`, read-only consumer package; tested with pytest and testcontainers |
+| Workflows (optional) | [Prefect 3](https://www.prefect.io/docs/v3) self-hosted, SQLite metadata | `deploy/workflows`, Compose profile `workflows` |
 
 ### OPC UA or MQTT for the plant side?
 
