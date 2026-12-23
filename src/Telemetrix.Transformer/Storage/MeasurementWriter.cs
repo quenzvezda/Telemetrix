@@ -147,12 +147,14 @@ public sealed class MeasurementWriter(NpgsqlDataSource dataSource, ILogger<Measu
             INSERT INTO transformation_definition (definition_id, document) VALUES (@Id, @Document::json) ON CONFLICT DO NOTHING;
             """, definition, transaction, cancellationToken: cancellationToken));
 
+    // Evidence can be left from a run that was deleted by hand. This run took its place, so its evidence does as well.
     private static async Task RecordEvidenceAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid batchId,
         string label, RunEvidence evidence, CancellationToken cancellationToken)
     {
         await using var command = new NpgsqlCommand("""
             INSERT INTO transformation_evidence (last_sample_at, batch_id, label, input, output)
             VALUES (@time, @batch, @label, @input, @output)
+            ON CONFLICT (batch_id, label, last_sample_at) DO UPDATE SET input = excluded.input, output = excluded.output
             """, connection, transaction);
         command.Parameters.Add(new NpgsqlParameter("time", NpgsqlDbType.TimestampTz) { Value = evidence.LastSampleAt.ToUniversalTime() });
         command.Parameters.Add(new NpgsqlParameter<Guid>("batch", batchId));

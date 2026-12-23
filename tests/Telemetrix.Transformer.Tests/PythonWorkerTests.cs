@@ -141,6 +141,9 @@ public class PythonWorkerTests
                 $"Metadata-Version: 2.1\nName: telemetrix-demo\nVersion: {version}\n", TestContext.Current.CancellationToken);
         }
         Directory.CreateDirectory(Path.Combine(directory.Path, "second", "broken-1.0.dist-info"));
+        // Not UTF-8: reading it fails.
+        var damaged = Directory.CreateDirectory(Path.Combine(directory.Path, "first", "damaged-1.0.dist-info"));
+        await File.WriteAllBytesAsync(Path.Combine(damaged.FullName, "METADATA"), [.. "Name: damaged\nAuthor: "u8, 0xE9, (byte)'\n'], TestContext.Current.CancellationToken);
         directory.Script("list.py", """
             import json, sys
             sys.path[:0] = sys.argv[1:]

@@ -126,6 +126,16 @@ public class TransformationEngineTests : IDisposable
     }
 
     [Fact]
+    public async Task LongErrorIsNotCutInTheMiddleOfACharacter()
+    {
+        var runtime = new Runtime(null, PythonWorker.ScriptError, string.Concat(Enumerable.Repeat("\ud83d\ude00", 600)) + "!");
+
+        var record = await Engine(runtime).TransformAsync(Batch(), "convert", Inputs(), Validated(), TestContext.Current.CancellationToken);
+
+        Assert.Equal(string.Concat(Enumerable.Repeat("\ud83d\ude00", 511)) + "!", record.Error);
+    }
+
+    [Fact]
     public async Task UnavailableRuntimePropagatesSoTheOffsetIsHeld()
     {
         var runtime = new Runtime(null) { Unavailable = true };

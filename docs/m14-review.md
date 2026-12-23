@@ -21,7 +21,7 @@ Four things change even if nobody reads lineage:
 
 - With scripting enabled, the Transformer needs migration 007 and refuses to start without it. **Apply it before you deploy.** With scripting disabled, the default, nothing changes.
 - A transformed Batch stores one row more, about 2.2 kB at default settings.
-- A script whose error or reason held a NUL character or invalid Unicode made the Transformer repeat that Batch forever, and live Batches behind it waited. Such a run is now recorded as failed. This bug is older than M14 and was found while testing it.
+- A script whose error or reason held a NUL character or invalid Unicode made the Transformer repeat that Batch forever, and live Batches behind it waited. Such a run is now recorded as failed. This bug is older than M14 and was found while testing it. A NUL character in `parameters` stops the start with a message.
 - A Tag with an infinite limit in its valid range had the same effect. Scripts now receive `null` for it.
 
 ## 2. What to read
@@ -51,8 +51,8 @@ Four things change even if nobody reads lineage:
 | Checked on the development machine | Result |
 | --- | --- |
 | Release build | 0 warnings, 0 errors |
-| Unit tests of all .NET projects and of the SDK | 429 and 63 passed |
-| Lineage tests (11), storage and migration tests of M10 and M13, SDK lineage tests (20) | passed on PostgreSQL 17.5 compiled to WebAssembly, with the TimescaleDB functions imitated |
+| Unit tests of all .NET projects and of the SDK | 432 and 63 passed |
+| Lineage tests (12), storage and migration tests of M10 and M13, SDK lineage tests (20) | passed on PostgreSQL 17.5 compiled to WebAssembly, with the TimescaleDB functions imitated |
 | `scripts/Test-M14Lineage.ps1` | passed with the real Transformer, Python worker and SDK, an imitated broker and the same PostgreSQL |
 | Transforming 500 Samples, p95 of 200 runs | 7.8 ms for `celsius-to-fahrenheit`, 6.2 ms for `pump-cleaning` (6.8 and 5.6 ms in M10) |
 | Storing 500 raw and 500 derived Samples, median of 100 runs | 25.1 ms with lineage, 21.0 ms without |

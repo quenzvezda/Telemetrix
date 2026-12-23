@@ -165,6 +165,15 @@ public sealed class TransformationLineageTests : IDisposable
     }
 
     [Fact]
+    public async Task TagUnderItsOldAndNewNameIsKnownByBoth()
+    {
+        var record = await RunAsync(Engine(new Runtime(Environment())), Sample(Temperature, 20, T0), Sample(Temperature with { Name = "Celsius" }, 21, T0.AddSeconds(1)));
+
+        var tags = JsonNode.Parse(record.Evidence!.Output)!["tags"]!;
+        Assert.Equal((7, 7), ((int)tags["Temperature"]!["tagId"]!, (int)tags["Celsius"]!["tagId"]!));
+    }
+
+    [Fact]
     public async Task FailedRunNamesItsDefinitionAndLeavesTheInputToTheDeadLetter()
     {
         var failed = await RunAsync(Engine(new Runtime(Environment()) { Failure = PythonWorker.Timeout }));

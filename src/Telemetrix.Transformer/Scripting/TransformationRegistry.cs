@@ -91,6 +91,8 @@ public sealed partial class TransformationRegistry
         var parameters = entry.TryGetProperty("parameters", out var value) && value.ValueKind != JsonValueKind.Null
             ? value : EmptyObject;
         RequireObject(parameters, $"{name} parameters");
+        // The parameters are stored with the runs, and PostgreSQL cannot read a JSON document that holds a NUL.
+        if (HoldsNul(parameters)) throw Invalid($"{name} parameters must not contain a NUL character.");
         return new RegisteredTransformation(label, path, entryPoint, source, version, parameters.Clone(), Outputs(entry, name));
     }
 
@@ -114,6 +116,14 @@ public sealed partial class TransformationRegistry
         }
         return outputs;
     }
+
+    private static bool HoldsNul(JsonElement element) => element.ValueKind switch
+    {
+        JsonValueKind.String => element.GetString()!.Contains('\0'),
+        JsonValueKind.Array => element.EnumerateArray().Any(HoldsNul),
+        JsonValueKind.Object => element.EnumerateObject().Any(property => property.Name.Contains('\0') || HoldsNul(property.Value)),
+        _ => false
+    };
 
     private static void RequireObject(JsonElement element, string name)
     {

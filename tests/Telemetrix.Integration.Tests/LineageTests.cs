@@ -140,7 +140,7 @@ public class LineageTests
         var ct = TestContext.Current.CancellationToken;
         await using var environment = await LineageEnvironment.StartAsync(ct);
         using var scripts = new TransformationScripts();
-        await environment.QueryAsync<int>("ALTER TABLE transformation_evidence ADD CONSTRAINT refused CHECK (false) NOT VALID", null, ct);
+        await environment.QueryAsync<int>("ALTER TABLE transformation_evidence ADD CONSTRAINT refused CHECK (false)", null, ct);
         await using var transformer = environment.Deploy(scripts);
 
         var processing = transformer.ProcessAsync(Batch("Tank01", "celsius-to-fahrenheit", ("Temperature", 25, 0)), ct);
@@ -184,6 +184,24 @@ public class LineageTests
         Assert.Equal((1028d, later.BatchId, 28d), (derived.Value, derived.BatchId, (double)Assert.Single(derived.Sources)["value"]!));
         Assert.Equal(27d, Assert.Single(await environment.QueryAsync<double>(
             "SELECT value FROM measurement JOIN tag USING (tag_id) WHERE name = 'Temperature' AND batch_id = @BatchId", new { unlabeled.BatchId }, ct)));
+    }
+
+    // Not advised, but it must not stop the stream: the Batch is transformed again and explains itself.
+    [Fact]
+    public async Task BatchWhoseRunWasDeletedByHandIsStoredWhenItIsDeliveredAgain()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var environment = await LineageEnvironment.StartAsync(ct);
+        using var scripts = new TransformationScripts();
+        var batch = Batch("Tank01", "celsius-to-fahrenheit", ("Temperature", 25, 0));
+        await using var transformer = environment.Deploy(scripts);
+        await transformer.ProcessAsync(batch, ct);
+        await environment.QueryAsync<int>("DELETE FROM transformation_run", null, ct);
+
+        await transformer.ProcessAsync(batch, ct).WaitAsync(TimeSpan.FromSeconds(30), ct);
+
+        Assert.Equal(77, (await environment.TraceAsync("TemperatureF", At(0), ct)).Value);
+        Assert.Equal((2, 1), (await CountAsync(environment, "measurement", ct), await CountAsync(environment, "transformation_evidence", ct)));
     }
 
     [Fact]

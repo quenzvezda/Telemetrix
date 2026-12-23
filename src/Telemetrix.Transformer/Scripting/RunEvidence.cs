@@ -40,9 +40,10 @@ public sealed record RunEvidence(DateTimeOffset LastSampleAt, byte[] Input, byte
                 writer.WriteEndObject();
             }
             writer.WriteEndArray();
-            // A Tag can get another name, unit or range later, so a reader must not look them up in the database.
+            // A Tag can get another name, unit or range later, so a reader must not look them up in the database. By name,
+            // because right after a rename one Batch can hold the same Tag under both names.
             writer.WriteStartObject("tags");
-            foreach (var tag in inputs.Select(input => input.Tag).Concat(derived.Select(item => item.Tag)).DistinctBy(tag => tag.TagId))
+            foreach (var tag in inputs.Select(input => input.Tag).Concat(derived.Select(item => item.Tag)).DistinctBy(tag => tag.Name))
             {
                 writer.WriteStartObject(tag.Name);
                 writer.WriteNumber("tagId", tag.TagId);

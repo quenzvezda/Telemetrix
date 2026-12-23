@@ -30,6 +30,6 @@ On 2026-12-23 the reviewer accepted the recommendations for the four open decisi
 
 ## 6. Documentation and milestone verification
 
-- [ ] 6.1 Write `docs/lineage.md` (what is recorded, how Quality is decided, reading, repeating a calculation, retention, access, workflow results) and update the guides of transformations, dead letters and the SDK, README and ROADMAP; verify the commands and outputs in the guide are those of the tests
+- [x] 6.1 Write `docs/lineage.md` (what is recorded, how Quality is decided, reading, repeating a calculation, retention, access, workflow results) and update the guides of transformations, dead letters and the SDK, README and ROADMAP; verify the commands and outputs in the guide are those of the tests
 - [ ] 6.2 Run the full Release .NET suite with zero warnings and all CI jobs, and record the evidence in `docs/m14-review.md`
 - [ ] 6.3 Verify the M14 "Done when" criterion on the running pipeline by hand, following `docs/m14-review.md`

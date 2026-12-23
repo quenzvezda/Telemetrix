@@ -64,10 +64,15 @@ def describe_runtime():
     """What can change a result besides the script: recorded with every run (ADR-0029)."""
     packages = {}
     for distribution in metadata.distributions():
-        name = distribution.metadata.get("Name")
+        try:
+            name, version = distribution.metadata.get("Name"), distribution.metadata.get("Version")
+        except Exception as error:
+            # A damaged package must not keep the scripts that do not use it from running.
+            print(f"package metadata not readable: {error}", file=sys.stderr)
+            continue
         if name:
             # The same package can be installed twice; the first one on the path is the one that is imported.
-            packages.setdefault(name, distribution.metadata.get("Version"))
+            packages.setdefault(name, version)
     return {"python": platform.python_version(), "implementation": platform.python_implementation(),
             # Not platform.platform(): the kernel in it changes without a deployment and does not affect a result.
             "platform": "-".join(part for part in (sysconfig.get_platform(), "".join(platform.libc_ver())) if part),
