@@ -95,6 +95,15 @@ jobs:
         shell: pwsh
         run: ./scripts/Test-M13Replay.ps1
 
+  lineage-review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Trace and repeat transformed Measurements as documented
+        shell: pwsh
+        run: ./scripts/Test-M14Lineage.ps1
+
   delivery-review:
     runs-on: ubuntu-latest
     timeout-minutes: 15

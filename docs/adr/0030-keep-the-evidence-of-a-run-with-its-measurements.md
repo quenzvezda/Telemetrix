@@ -28,7 +28,7 @@ A run records when it was calculated, next to when it was stored. The two differ
 
 ## Consequences
 
-At default settings the evidence of one Asset takes about 37 MB a day, 40 % of what its Measurements take, and a transformed Batch costs one more insert. Batches without a transformation are written exactly as before.
+At default settings the evidence of a transformed Asset with five Tags takes about 38 MB a day, 40 % of what its Measurements take, and storing a transformed Batch takes one more insert. Batches without a transformation are written exactly as before.
 
 Evidence is dropped by its own daily job, up to a day before or after the Measurements of the same time; readers must expect that. Runs, their history and flagged or rejected Samples have no retention policy, as before. A failed run stores no evidence, because its dead letter holds the input.
 
