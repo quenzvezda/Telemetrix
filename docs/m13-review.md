@@ -33,14 +33,13 @@ Three things change even when replay stays off:
 
 ## 3. Automated evidence
 
-CI has not run yet; its results go here after the first run on the pull request.
+[CI run 48](https://github.com/quenzvezda/Telemetrix/actions/runs/51247459296) on commit `d778f1b`: all ten checks passed on the first attempt.
 
-What was checked on the development machine on 2026-12-23:
-
-- The solution builds in Release with zero warnings, and 400 unit tests pass.
-- The container tests, `scripts/Test-M13Replay.ps1` and every command of the operator guide pass against stand-ins: librdkafka's mock broker and PGlite (PostgreSQL 17.5 without TimescaleDB).
-
-The stand-ins found real mistakes, but they prove nothing about a real Kafka, TimescaleDB, the image or Compose. That is what CI and section 4 are for.
+| Job | What it shows |
+| --- | --- |
+| `build-test` | Release build with zero warnings, the unit tests, and the integration tests on a real Kafka and TimescaleDB. Nine of them are new: the acceptance path of issue #11, a failed publication that is repeated, a crash between storage and offset commit, a failing replay beside live Batches, a repaired script, paging and retention on the topic, and attempts that are stored, interrupted or requested by two operators at once. Migration 006 applies twice, and the reader role can read its table |
+| `replay-review` | `scripts/Test-M13Replay.ps1`: image build, set-up from the guide, inspection, a replay before the fix, the stored replay, the rollup refresh, no consumer group left behind, no password in the log, and moving the replay group past a replay |
+| `delivery-review`, `edge-review` | The Transformer image still runs without the new setting |
 
 ## 4. Manual checks
 

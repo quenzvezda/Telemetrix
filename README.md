@@ -18,7 +18,7 @@ M11 (in review, [issue #8](https://github.com/quenzvezda/Telemetrix/issues/8)) a
 
 M12 (in review, [issue #9](https://github.com/quenzvezda/Telemetrix/issues/9)) adds an optional, self-hosted Prefect bundle that runs Python analysis on stored telemetry, with an outlier summary as the example. It is verified in CI but not yet by hand on the running pipeline; see [deploy/workflows](deploy/workflows/README.md) and the [M12 review](docs/m12-review.md).
 
-M13 (in progress, [issue #11](https://github.com/quenzvezda/Telemetrix/issues/11)) lets operators inspect what the Transformer set aside and replay it after fixing the cause, with a record of who replayed what and what was stored. Replay is off by default; see [dead letters](docs/dead-letters.md).
+M13 (in review, [issue #11](https://github.com/quenzvezda/Telemetrix/issues/11)) lets operators inspect what the Transformer set aside and replay it after fixing the cause, with a record of who replayed what and what was stored. Replay is off by default; see [dead letters](docs/dead-letters.md).
 
 See the [roadmap](ROADMAP.md) for progress and the [design document](docs/plant-telemetry-pipeline.md) for requirements.
 
