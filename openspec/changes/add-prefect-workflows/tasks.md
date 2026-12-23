@@ -12,19 +12,19 @@ Later that day the reviewer approved writing the container tests and the smoke t
 
 ## 2. Orchestration bundle
 
-- [ ] 2.1 Add the runner image, `serve.py` with flow discovery, a minimal flow, and the `workflows` profile with a persistent server; verify by starting the profile that a run of the mounted flow completes on `http://localhost:4200`, and by unit tests that a broken flow file is logged and skipped
-  - Status 2026-12-22: Written: image, `serve.py`, profile. Passed: unit tests; without containers on Windows, a run of a flow file against a real Prefect 3.9.8 server, a skipped broken file, and a schedule that continued after runner and server were killed mid-run. Open: building the image and starting the profile.
-- [ ] 2.2 Fail fast on missing workflow settings and keep the default stack unchanged; verify the runner exits naming `WORKFLOWS_DB_PASSWORD`, and that `docker compose -f deploy/docker-compose.yml config --services` without the profile and without the setting succeeds and lists no workflow service
-  - Status 2026-12-22: Written. Passed: unit tests that the runner exits naming the setting and that the Compose file has no required workflow variable. Open: the `docker compose config` check.
-- [ ] 2.3 Write the README sections on starting, stopping, adding flows and dependencies, and cleanup; verify each documented command runs as written
-  - Status 2026-12-22: Written. Passed: the *Develop* commands in a clean environment. Open: every Docker command.
+- [x] 2.1 Add the runner image, `serve.py` with flow discovery, a minimal flow, and the `workflows` profile with a persistent server; verify by starting the profile that a run of the mounted flow completes on `http://localhost:4200`, and by unit tests that a broken flow file is logged and skipped
+  - Status 2026-12-23: Passed in CI run 45: `workflows-review` and the unit tests.
+- [x] 2.2 Fail fast on missing workflow settings and keep the default stack unchanged; verify the runner exits naming `WORKFLOWS_DB_PASSWORD`, and that `docker compose -f deploy/docker-compose.yml config --services` without the profile and without the setting succeeds and lists no workflow service
+  - Status 2026-12-23: Passed in CI run 45: `workflows-review`.
+- [x] 2.3 Write the README sections on starting, stopping, adding flows and dependencies, and cleanup; verify each documented command runs as written
+  - Status 2026-12-23: Passed in CI run 45: `workflows-review` runs the documented commands under its own project name.
 
 ## 3. Result storage
 
 - [x] 3.1 Add `005_analysis.sql` with both tables and the writer role; verify with a .NET integration test that it applies twice, that the writer can upsert results and watermarks but cannot write `measurement` or delete results, and that a reader can only select them
   - Status 2026-12-22: Passed in CI run 44: `AnalysisMigrationTests`.
 - [ ] 3.2 Document creating the workflow login and its password in the README and `deploy/.env.example`; verify the runner connects with a login created by following those steps
-  - Status 2026-12-22: Written. Open: following the steps against the database.
+  - Status 2026-12-23: Written. CI connects with a login created by these steps, except that it sets the password without the prompt. Open: the prompt, in `docs/m12-review.md` section 4.1.
 
 ## 4. Windowed analysis
 
@@ -38,6 +38,7 @@ Later that day the reviewer approved writing the container tests and the smoke t
 
 ## 5. Milestone verification
 
-- [ ] 5.1 Add `scripts/Test-M12Workflows.ps1` and the `python-workflows` CI job (unit, integration and bundle smoke test, including a runner killed mid-run and a restart that keeps history); verify the job passes on the PR
-  - Status 2026-12-22: Written: the CI job with unit tests only, which passed in CI run 42. Open: integration tests and the smoke script.
+- [x] 5.1 Add `scripts/Test-M12Workflows.ps1` and the `python-workflows` CI job (unit, integration and bundle smoke test, including a runner killed mid-run and a restart that keeps history); verify the job passes on the PR
+  - Status 2026-12-23: Passed in CI run 45. The smoke test is its own job, `workflows-review`.
 - [ ] 5.2 Verify the M12 "Done when" criterion on the running pipeline, including that Measurements keep arriving while the bundle is stopped; record measured resource use and the review package in `docs/m12-review.md`, with the deferred M11 checks (`add-query-sdk` task 6.1) as its first part, run the full Release .NET suite with zero warnings and open the PR
+  - Status 2026-12-23: Written: the review package with the resource use measured in CI. The full Release .NET suite passed in CI and the PR is open. Open: the manual checks in `docs/m12-review.md` section 4.

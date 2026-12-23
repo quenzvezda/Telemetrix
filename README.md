@@ -16,7 +16,7 @@ M10 (accepted, [issue #7](https://github.com/quenzvezda/Telemetrix/issues/7)) ad
 
 M11 (in review, [issue #8](https://github.com/quenzvezda/Telemetrix/issues/8)) adds the read-only Python Query SDK `telemetrix-query`: notebooks and jobs query Tags, Measurements, one-minute Rollups and Gaps without writing SQL, as a login in the `telemetrix_reader` role from migration 004. A .NET package is deferred; see [sdk/python](sdk/python/README.md).
 
-M12 (in progress, [issue #9](https://github.com/quenzvezda/Telemetrix/issues/9)) adds an optional, self-hosted Prefect bundle that runs Python analysis on stored telemetry, with an outlier summary as the example. It is covered by unit tests only so far; see [deploy/workflows](deploy/workflows/README.md).
+M12 (in review, [issue #9](https://github.com/quenzvezda/Telemetrix/issues/9)) adds an optional, self-hosted Prefect bundle that runs Python analysis on stored telemetry, with an outlier summary as the example. It is verified in CI but not yet by hand on the running pipeline; see [deploy/workflows](deploy/workflows/README.md) and the [M12 review](docs/m12-review.md).
 
 See the [roadmap](ROADMAP.md) for progress and the [design document](docs/plant-telemetry-pipeline.md) for requirements.
 

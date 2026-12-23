@@ -4,7 +4,7 @@ Python analysis of telemetry **after** it is stored in TimescaleDB, scheduled an
 
 This is not the inline Python of [deploy/transformations](../transformations/README.md), which the Transformer runs on one Batch before storage.
 
-> **Verification status.** The code is covered by unit tests, and the runner was exercised against a real Prefect server without containers. The image, the Compose profile, migration 005 and every statement against TimescaleDB have not been run yet; the open tasks are in the [M12 checklist](../../openspec/changes/add-prefect-workflows/tasks.md).
+> **Verification status.** CI builds and starts the bundle and tests it against TimescaleDB. It has not yet been checked by hand next to the running pipeline; see the [M12 review](../../docs/m12-review.md).
 
 ## Set up
 
