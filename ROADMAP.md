@@ -25,6 +25,7 @@ Requirement IDs (FR-xx / NFR-xx) are defined in [docs/plant-telemetry-pipeline.m
 | M11 | Query SDK ([issue #8](https://github.com/quenzvezda/Telemetrix/issues/8)) | `add-query-sdk` | FR-50, FR-51, FR-52, NFR-10, NFR-13 | A separate consumer installs the Python package and, as a read-only login, queries Tag metadata, an Asset's Measurements with a Quality filter and one-minute Rollups without writing SQL | In review |
 | M12 | Post-storage workflows ([issue #9](https://github.com/quenzvezda/Telemetrix/issues/9)) | `add-prefect-workflows` | FR-60, FR-61, FR-62, FR-63, NFR-01, NFR-10, NFR-13 | A documented command starts the optional Prefect bundle; the example flow runs manually and on a schedule, stores one result per Tag and window even after a crash, late data or a repeated backfill, and stopping Prefect leaves ingestion running | In review |
 | M13 | Dead-letter inspection and replay ([issue #11](https://github.com/quenzvezda/Telemetrix/issues/11)) | `add-dead-letter-replay` | FR-70, FR-71, FR-72, FR-73, FR-21, FR-23, NFR-01, NFR-03, NFR-05, NFR-10, NFR-12, NFR-13 | An operator finds a rejected Batch with one command, adds the missing Tag and replays it; the rejected Samples are stored once, the attempt says so, and live consumption is untouched | In review |
+| M14 | Transformation lineage ([issue #13](https://github.com/quenzvezda/Telemetrix/issues/13)) | `add-transformation-lineage` | FR-80, FR-81, FR-82, FR-83, FR-28, FR-52, NFR-01, NFR-03, NFR-06, NFR-07, NFR-10, NFR-13 | From one derived Measurement a consumer sees its Batch, source Samples, script version and parameters and repeats the calculation; two script versions stay apart, a crash or replay never mixes them, and expired input is reported as such | In progress |
 
 M3 was accepted and archived on 2026-10-18 with all 14 tasks complete. Its four capabilities are in main specs; see the [archived change](openspec/changes/archive/2026-10-18-add-end-to-end-slice/) and [review evidence](docs/m3-group6-review.md). The observed stopped-consumer backlog remains documented; zero lag and M4 delivery guarantees are not claimed.
 
@@ -54,6 +55,8 @@ M12 started on 2026-12-22 from backlog [issue #9](https://github.com/quenzvezda/
 
 M13 started on 2026-12-23 from backlog [issue #11](https://github.com/quenzvezda/Telemetrix/issues/11). The reviewer asked the agent to work on it on its own, from research to implementation. The open decisions follow the agent's recommendation and are recorded for review in [ADR-0025](docs/adr/0025-operate-dead-letters-with-a-transformer-command.md) to [ADR-0028](docs/adr/0028-dead-letter-failed-transformations.md). All ten checks pass in CI, and the reviewer merged [PR #17](https://github.com/quenzvezda/Telemetrix/pull/17) on 2026-12-23 before the manual checks. M13 stays *In review* and its change unarchived until the manual checks in the [review package](docs/m13-review.md) pass (task 6.2).
 
+M14 started on 2026-12-23 from backlog [issue #13](https://github.com/quenzvezda/Telemetrix/issues/13). The reviewer accepted the agent's recommendation for the four open decisions the same day; they are recorded in [ADR-0029](docs/adr/0029-record-what-ran-by-content-digest.md), [ADR-0030](docs/adr/0030-keep-the-evidence-of-a-run-with-its-measurements.md) and [ADR-0031](docs/adr/0031-read-lineage-through-the-query-sdk.md). It is implemented on a machine without Docker, so container tests count only once CI has run them.
+
 NFR-13 (tests) is not a milestone: every change lands its own unit and integration tests, and CI (`.github/workflows/ci.yml`) stays green.
 
 ## Open decisions
@@ -61,6 +64,8 @@ NFR-13 (tests) is not a milestone: every change lands its own unit and integrati
 No open decisions remain. D5 was resolved after the approved M8 measurement checkpoint; final outcomes are recorded in `docs/adr/` and the affected planning artifacts.
 
 ## Resolved decisions
+
+- M14 design (issue #13): script text and definitions by content digest without a time limit (ADR-0029), the complete input of a run for 30 days in the transaction of its Measurements and failed runs kept when a replay replaces them (ADR-0030), reading through the Query SDK with workflow results left out (ADR-0031). Chosen by the reviewer on 2026-12-23.
 
 - M13 design (issue #11): an operator command of the Transformer instead of a web page (ADR-0025), replay through a topic the Transformer owns and apart from the live stream (ADR-0026), attempts whose outcome is committed with the Measurements (ADR-0027), and failed transformations as dead letters (ADR-0028). Recommended by the agent at the reviewer's request; pending review.
 

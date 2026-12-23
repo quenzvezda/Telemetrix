@@ -230,6 +230,10 @@ IDs let you reference requirements from tests and commit messages. "Must" items 
 | FR-71 | Transformer | Replay selected dead letters unchanged through `plant.telemetry.replay`, rate limited and apart from the live stream, without automatic replays or loops (ADR-0026) | Could |
 | FR-72 | Database | Record every replay attempt with operator, time, destination and publication, and its processing outcome in the same transaction as the measurements (migration 006, ADR-0027) | Could |
 | FR-73 | Transformer | Dead-letter failed transformations, and let an explicit replay replace a failed run (ADR-0028) | Could |
+| FR-80 | Transformer | Record the script text, parameters, contract version and Python runtime behind each transformation run once per distinct definition, identified by the digest of its content (migration 007, ADR-0029) | Could |
+| FR-81 | Transformer | Store for each succeeded run its exact input and the source samples of every output in the transaction that stores its measurements, and drop them with those measurements (ADR-0030) | Could |
+| FR-82 | Database | Never change a recorded run, and keep a failed run that a replay replaced (ADR-0030) | Could |
+| FR-83 | Query SDK | Trace a measurement to its batch, source samples, run and definition, and say what has expired or was never recorded (ADR-0031) | Could |
 
 ## Non-functional requirements
 
