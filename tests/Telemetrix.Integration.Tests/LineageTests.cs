@@ -98,6 +98,17 @@ public class LineageTests
         Assert.Equal((20, 3, 2), (await CountAsync(environment, "transformation_evidence", ct),
             await CountAsync(environment, "transformation_definition", ct), await CountAsync(environment, "transformation_script", ct)));
 
+        // Neither a text nor a definition can change behind the digest that names it.
+        foreach (var change in new[]
+        {
+            "transformation_script SET source = source || ' '",
+            "transformation_definition SET document = replace(document::text, 'degC', 'degF')::json"
+        })
+        {
+            var refused = await Assert.ThrowsAsync<PostgresException>(() => environment.QueryAsync<int>($"UPDATE {change}", null, ct));
+            Assert.Equal(PostgresErrorCodes.CheckViolation, refused.SqlState);
+        }
+
         async Task<(double, string)> ValueAndVersionAsync(int minute) =>
             await environment.TraceAsync("TemperatureF", At(minute * 60), ct) is var trail ? (trail.Value, trail.Version) : default;
     }
