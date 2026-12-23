@@ -145,12 +145,34 @@ def gaps(sel: Selection, start: datetime, end: datetime, after: tuple[datetime, 
             + _where(conditions) + " ORDER BY e.gap_start, e.event_id LIMIT %(limit)s"), params
 
 
+def lineage(tag_id: int, time: datetime) -> Statement:
+    """One Measurement with everything recorded about it, in one statement and so from one moment."""
+    return (
+        "SELECT m.time, m.tag_id, a.plant_id, a.line_id, t.asset_id, t.name, t.unit, m.value, m.quality, m.batch_id, m.ingested_at, "
+        "t.derived_by, r.label, r.run_number, r.status, r.reason, r.error, r.script_version, r.calculated_at, r.processed_at, "
+        "r.replay_id, r.input_count, r.history, r.dispositions, d.definition_id, d.document, d.recorded_at, s.source, e.input, e.output "
+        "FROM public.measurement m JOIN public.tag t ON t.tag_id = m.tag_id JOIN public.asset a ON a.asset_id = t.asset_id "
+        # A derived Tag names its label. A raw Measurement belongs to whatever run its Batch had.
+        "LEFT JOIN LATERAL (SELECT x.*, "
+        "(SELECT json_agg(h ORDER BY h.run_number) FROM public.transformation_run_history h "
+        "WHERE h.batch_id = x.batch_id AND h.label = x.label) AS history, "
+        "(SELECT json_object_agg(o.sample_index, json_build_array(o.disposition, o.reason)) FROM public.sample_disposition o "
+        "WHERE o.batch_id = x.batch_id AND o.label = x.label) AS dispositions "
+        "FROM public.transformation_run x WHERE x.batch_id = m.batch_id AND x.label = COALESCE(t.derived_by, x.label) "
+        "ORDER BY x.label LIMIT 1) r ON true "
+        "LEFT JOIN public.transformation_definition d ON d.definition_id = r.definition_id "
+        "LEFT JOIN public.transformation_script s ON s.script_version = r.script_version "
+        "LEFT JOIN public.transformation_evidence e ON e.batch_id = r.batch_id AND e.label = r.label "
+        "WHERE m.tag_id = %(tag_id)s AND m.time = %(time)s"), {"tag_id": tag_id, "time": time}
+
+
 CAPABILITIES = (
     "SELECT to_regclass('public.asset') IS NOT NULL, to_regclass('public.tag') IS NOT NULL, "
     "to_regclass('public.measurement') IS NOT NULL, to_regclass('public.measurement_1m') IS NOT NULL, "
     "to_regclass('public.plant_event') IS NOT NULL, "
     "EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid = to_regclass('public.tag') "
     "AND attname = 'derived_by' AND NOT attisdropped), "
+    "to_regclass('public.transformation_evidence') IS NOT NULL, "
     "CASE WHEN to_regclass('public.measurement') IS NULL THEN false "
     "ELSE has_table_privilege('public.measurement', 'INSERT') END, "
     "current_setting('server_version'), "

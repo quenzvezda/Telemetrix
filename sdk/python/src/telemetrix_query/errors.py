@@ -29,6 +29,10 @@ class FeatureUnavailableError(SchemaMismatchError):
     """An optional table is missing because its migration has not been applied."""
 
 
+class MeasurementNotFoundError(TelemetrixQueryError, LookupError):
+    """There is no Measurement of that Tag at that time; Measurements are dropped after 30 days."""
+
+
 class InvalidCursorError(TelemetrixQueryError, ValueError):
     """The cursor is malformed or belongs to a different query."""
 

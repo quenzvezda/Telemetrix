@@ -1,0 +1,369 @@
+{
+ "note": "Checked by RecordedRunTests.cs of the Transformer and read by the tests of telemetrix-query.",
+ "pump-cleaning": {
+  "script": "\"\"\"Clean selected Tags into derived \"...Clean\" Tags.\n\nPer configured Tag, in Batch order:\n  - a missing value or Bad Quality is rejected (no cleaned value for that time);\n  - a jump larger than maxStep from the previous accepted value is flagged and the\n    previous value is held, so the cleaned series has no spike (its Quality becomes Uncertain);\n  - otherwise the value is copied to the output Tag.\n\nStateless: the first accepted value of each Batch starts a fresh comparison.\n\nparameters:\n  tags   { \"<Tag>\": { \"output\": \"<declared output Tag>\", \"maxStep\": <number> } }\n\"\"\"\n\n\ndef transform(batch, context):\n    settings = context[\"parameters\"][\"tags\"]\n    previous = {}\n    samples, dispositions = [], []\n    for sample in batch[\"samples\"]:\n        tag = sample[\"tag\"]\n        if tag not in settings:\n            continue\n        setting = settings[tag]\n        if sample[\"value\"] is None or sample[\"quality\"] == \"bad\":\n            reason = \"missing value\" if sample[\"value\"] is None else \"bad quality (status or range)\"\n            dispositions.append({\"index\": sample[\"index\"], \"disposition\": \"rejected\", \"reason\": reason})\n            continue\n        value = sample[\"value\"]\n        if tag in previous and abs(value - previous[tag]) > setting[\"maxStep\"]:\n            dispositions.append({\n                \"index\": sample[\"index\"],\n                \"disposition\": \"flagged\",\n                \"reason\": f\"step {value - previous[tag]:+g} exceeds {setting['maxStep']:g}; held {previous[tag]:g}\",\n            })\n            value = previous[tag]\n        else:\n            previous[tag] = value\n        samples.append({\n            \"tag\": setting[\"output\"],\n            \"value\": value,\n            \"sourceTimestamp\": sample[\"sourceTimestamp\"],\n            \"inputs\": [sample[\"index\"]],\n        })\n    return {\"samples\": samples, \"dispositions\": dispositions}\n",
+  "definition": {
+   "entryPoint": "transform",
+   "context": {
+    "contractVersion": 1,
+    "label": "pump-cleaning",
+    "version": "sha256:ff27a13674e546a966e026462a5e3b2eec348f988d2ce6cae306372a1eea56b4",
+    "parameters": {
+     "tags": {
+      "FlowRate": {
+       "output": "FlowRateClean",
+       "maxStep": 15
+      },
+      "DischargePressure": {
+       "output": "DischargePressureClean",
+       "maxStep": 2
+      }
+     }
+    },
+    "outputs": {
+     "FlowRateClean": {
+      "unit": "m3/h",
+      "minValid": 0,
+      "maxValid": 80
+     },
+     "DischargePressureClean": {
+      "unit": "bar",
+      "minValid": 0,
+      "maxValid": 8
+     }
+    }
+   },
+   "runtime": {
+    "python": "3.12.3",
+    "implementation": "CPython",
+    "platform": "linux-x86_64-glibc2.39",
+    "packages": {
+     "numpy": "2.1.3"
+    },
+    "runner": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+   }
+  },
+  "input": {
+   "batchId": "0199c1f0-6d2e-7c3a-9b11-5e2f0a7d4c88",
+   "schemaVersion": 2,
+   "source": "opcua",
+   "endpoint": "opc.tcp://plantsim:4840",
+   "plantId": "Plant01",
+   "lineId": "Line01",
+   "assetId": "Pump01",
+   "createdAt": "2026-12-23T08:00:07Z",
+   "samples": [
+    {
+     "index": 0,
+     "tag": "FlowRate",
+     "value": 50,
+     "sourceTimestamp": "2026-12-23T08:00:00Z",
+     "serverTimestamp": "2026-12-23T08:00:00.004Z",
+     "statusCode": 0,
+     "quality": "good",
+     "unit": "m3/h",
+     "minValid": 0,
+     "maxValid": 80
+    },
+    {
+     "index": 1,
+     "tag": "FlowRate",
+     "value": 52,
+     "sourceTimestamp": "2026-12-23T08:00:01Z",
+     "serverTimestamp": "2026-12-23T08:00:01.004Z",
+     "statusCode": 0,
+     "quality": "good",
+     "unit": "m3/h",
+     "minValid": 0,
+     "maxValid": 80
+    },
+    {
+     "index": 2,
+     "tag": "FlowRate",
+     "value": 79,
+     "sourceTimestamp": "2026-12-23T08:00:02.1234567Z",
+     "serverTimestamp": "2026-12-23T08:00:02.1274567Z",
+     "statusCode": 0,
+     "quality": "good",
+     "unit": "m3/h",
+     "minValid": 0,
+     "maxValid": 80
+    },
+    {
+     "index": 3,
+     "tag": "Running",
+     "value": 1,
+     "sourceTimestamp": "2026-12-23T08:00:03Z",
+     "serverTimestamp": "2026-12-23T08:00:03.004Z",
+     "statusCode": 0,
+     "quality": "good",
+     "unit": null,
+     "minValid": null,
+     "maxValid": null
+    },
+    {
+     "index": 4,
+     "tag": "FlowRate",
+     "value": null,
+     "sourceTimestamp": "2026-12-23T08:00:04Z",
+     "serverTimestamp": "2026-12-23T08:00:04.004Z",
+     "statusCode": 2147483648,
+     "quality": "bad",
+     "unit": "m3/h",
+     "minValid": 0,
+     "maxValid": 80
+    },
+    {
+     "index": 5,
+     "tag": "DischargePressure",
+     "value": 3.25,
+     "sourceTimestamp": "2026-12-23T08:00:05Z",
+     "serverTimestamp": "2026-12-23T08:00:05.004Z",
+     "statusCode": 1073741824,
+     "quality": "uncertain",
+     "unit": "bar",
+     "minValid": 0,
+     "maxValid": 8
+    },
+    {
+     "index": 6,
+     "tag": "FlowRate",
+     "value": 95,
+     "sourceTimestamp": "2026-12-23T08:00:06Z",
+     "serverTimestamp": "2026-12-23T08:00:06.004Z",
+     "statusCode": 0,
+     "quality": "bad",
+     "unit": "m3/h",
+     "minValid": 0,
+     "maxValid": 80
+    }
+   ]
+  },
+  "output": {
+   "samples": [
+    {
+     "tag": "FlowRateClean",
+     "time": "2026-12-23T08:00:00Z",
+     "value": 50,
+     "quality": "good",
+     "qualityFrom": "inputs",
+     "inputs": [
+      0
+     ]
+    },
+    {
+     "tag": "FlowRateClean",
+     "time": "2026-12-23T08:00:01Z",
+     "value": 52,
+     "quality": "good",
+     "qualityFrom": "inputs",
+     "inputs": [
+      1
+     ]
+    },
+    {
+     "tag": "FlowRateClean",
+     "time": "2026-12-23T08:00:02.123456Z",
+     "value": 52,
+     "quality": "uncertain",
+     "qualityFrom": "flagged-input",
+     "inputs": [
+      2
+     ]
+    },
+    {
+     "tag": "DischargePressureClean",
+     "time": "2026-12-23T08:00:05Z",
+     "value": 3.25,
+     "quality": "uncertain",
+     "qualityFrom": "inputs",
+     "inputs": [
+      5
+     ]
+    }
+   ],
+   "tags": {
+    "FlowRate": {
+     "tagId": 2,
+     "unit": "m3/h",
+     "minValid": 0,
+     "maxValid": 80
+    },
+    "Running": {
+     "tagId": 1,
+     "unit": null,
+     "minValid": null,
+     "maxValid": null
+    },
+    "DischargePressure": {
+     "tagId": 3,
+     "unit": "bar",
+     "minValid": 0,
+     "maxValid": 8
+    },
+    "FlowRateClean": {
+     "tagId": 12,
+     "unit": "m3/h",
+     "minValid": 0,
+     "maxValid": 80
+    },
+    "DischargePressureClean": {
+     "tagId": 13,
+     "unit": "bar",
+     "minValid": 0,
+     "maxValid": 8
+    }
+   }
+  },
+  "dispositions": [
+   [
+    2,
+    "flagged",
+    "step +27 exceeds 15; held 52"
+   ],
+   [
+    4,
+    "rejected",
+    "missing value"
+   ],
+   [
+    6,
+    "rejected",
+    "bad quality (status or range)"
+   ]
+  ]
+ },
+ "celsius-to-fahrenheit": {
+  "script": "\"\"\"Convert Celsius Tags to derived Fahrenheit Tags (<Tag><suffix>, e.g. TemperatureF).\n\nOnly Samples whose Tag unit is sourceUnit and whose output Tag is declared are converted.\nThe derived Tag has its own unit (degF) and range, so a converted value is never\nrange-checked against, or stored under, the Celsius Tag.\n\nparameters:\n  sourceUnit  unit to convert from (degC)\n  suffix      appended to the Tag name to form the output Tag (F)\n\"\"\"\n\n\ndef transform(batch, context):\n    source_unit = context[\"parameters\"].get(\"sourceUnit\", \"degC\")\n    suffix = context[\"parameters\"].get(\"suffix\", \"F\")\n    outputs = context[\"outputs\"]\n    samples = []\n    for sample in batch[\"samples\"]:\n        output = sample[\"tag\"] + suffix\n        if sample[\"unit\"] != source_unit or output not in outputs or sample[\"value\"] is None:\n            continue\n        samples.append({\n            \"tag\": output,\n            \"value\": sample[\"value\"] * 9 / 5 + 32,\n            \"sourceTimestamp\": sample[\"sourceTimestamp\"],\n            \"inputs\": [sample[\"index\"]],\n        })\n    return {\"samples\": samples}\n",
+  "definition": {
+   "entryPoint": "transform",
+   "context": {
+    "contractVersion": 1,
+    "label": "celsius-to-fahrenheit",
+    "version": "sha256:b9bf2a6d3c699caa171d1c84862ae80cadc5f6219ba0ad2780ceecab6841ef3e",
+    "parameters": {
+     "sourceUnit": "degC",
+     "suffix": "F"
+    },
+    "outputs": {
+     "MotorTemperatureF": {
+      "unit": "degF",
+      "minValid": -4,
+      "maxValid": 248
+     },
+     "TemperatureF": {
+      "unit": "degF",
+      "minValid": -4,
+      "maxValid": 176
+     }
+    }
+   },
+   "runtime": {
+    "python": "3.12.3",
+    "implementation": "CPython",
+    "platform": "linux-x86_64-glibc2.39",
+    "packages": {
+     "numpy": "2.1.3"
+    },
+    "runner": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+   }
+  },
+  "input": {
+   "batchId": "0199c1f0-6d2f-7a10-8c52-3b7f91d2e4aa",
+   "schemaVersion": 2,
+   "source": "opcua",
+   "endpoint": "opc.tcp://plantsim:4840",
+   "plantId": "Plant01",
+   "lineId": "Line01",
+   "assetId": "Tank01",
+   "createdAt": "2026-12-23T08:00:03Z",
+   "samples": [
+    {
+     "index": 0,
+     "tag": "Temperature",
+     "value": 25,
+     "sourceTimestamp": "2026-12-23T08:00:00Z",
+     "serverTimestamp": "2026-12-23T08:00:00.004Z",
+     "statusCode": 0,
+     "quality": "good",
+     "unit": "degC",
+     "minValid": -20,
+     "maxValid": 80
+    },
+    {
+     "index": 1,
+     "tag": "Temperature",
+     "value": 21.7,
+     "sourceTimestamp": "2026-12-23T08:00:01Z",
+     "serverTimestamp": "2026-12-23T08:00:01.004Z",
+     "statusCode": 0,
+     "quality": "good",
+     "unit": "degC",
+     "minValid": -20,
+     "maxValid": 80
+    },
+    {
+     "index": 2,
+     "tag": "Temperature",
+     "value": 100,
+     "sourceTimestamp": "2026-12-23T08:00:02.1234567Z",
+     "serverTimestamp": "2026-12-23T08:00:02.1274567Z",
+     "statusCode": 0,
+     "quality": "bad",
+     "unit": "degC",
+     "minValid": -20,
+     "maxValid": 80
+    }
+   ]
+  },
+  "output": {
+   "samples": [
+    {
+     "tag": "TemperatureF",
+     "time": "2026-12-23T08:00:00Z",
+     "value": 77,
+     "quality": "good",
+     "qualityFrom": "inputs",
+     "inputs": [
+      0
+     ]
+    },
+    {
+     "tag": "TemperatureF",
+     "time": "2026-12-23T08:00:01Z",
+     "value": 71.06,
+     "quality": "good",
+     "qualityFrom": "inputs",
+     "inputs": [
+      1
+     ]
+    },
+    {
+     "tag": "TemperatureF",
+     "time": "2026-12-23T08:00:02.123456Z",
+     "value": 212,
+     "quality": "bad",
+     "qualityFrom": "inputs",
+     "inputs": [
+      2
+     ]
+    }
+   ],
+   "tags": {
+    "Temperature": {
+     "tagId": 7,
+     "unit": "degC",
+     "minValid": -20,
+     "maxValid": 80
+    },
+    "TemperatureF": {
+     "tagId": 14,
+     "unit": "degF",
+     "minValid": -4,
+     "maxValid": 176
+    }
+   }
+  },
+  "dispositions": []
+ }
+}

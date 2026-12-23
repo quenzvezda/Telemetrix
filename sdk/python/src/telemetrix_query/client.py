@@ -11,12 +11,12 @@ from typing import Any, Generic, TypeVar
 import psycopg
 from psycopg import errors as pg
 
-from . import _cursor, _queries
-from ._time import TimeArg, interval, utc
+from . import _cursor, _lineage, _queries
+from ._time import TimeArg, interval, to_utc, utc
 from .errors import (ClientClosedError, ConnectionFailedError, FeatureUnavailableError, InsecureRoleWarning,
-                     PermissionDeniedError, QueryCancelledError, QueryTimeoutError, SchemaMismatchError,
-                     TelemetrixQueryError)
-from .models import Asset, Capabilities, Gap, Line, Measurement, Page, Plant, Quality, Rollup, Tag
+                     MeasurementNotFoundError, PermissionDeniedError, QueryCancelledError, QueryTimeoutError,
+                     SchemaMismatchError, TelemetrixQueryError)
+from .models import Asset, Capabilities, Gap, Line, Lineage, Measurement, Page, Plant, Quality, Rollup, Tag
 from .settings import ConnectionSettings
 
 T = TypeVar("T")
@@ -167,6 +167,24 @@ class TelemetrixClient:
         query = self._gap_query(start, end, plant_id, line_id, asset_id)
         return self._iterate(query, _queries.limit(page_size, "page_size"), timeout)
 
+    # Lineage
+
+    def lineage(self, tag_id: int, time: TimeArg, *, timeout: float | None = None) -> Lineage:
+        """Where one Measurement comes from: its source Samples, and the run and definition behind it.
+
+        Pass `tag_id` and `time` of a Measurement you have queried; the time must match exactly.
+        """
+        self._require(self._capabilities.lineage, "Lineage is", "007_transformation_lineage.sql")
+        if not isinstance(tag_id, int) or isinstance(tag_id, bool):
+            raise TypeError(f"tag_id must be an int, got {type(tag_id).__name__}")
+        moment = to_utc(time, "time")
+        rows = self._run(_queries.lineage(tag_id, moment), timeout)
+        if not rows:
+            raise MeasurementNotFoundError(
+                f"no Measurement of Tag {tag_id} at {moment.isoformat()}; pass the exact time of a queried Measurement, "
+                f"and note that Measurements are dropped after 30 days")
+        return _lineage.build(_measurement(rows[0][:11]), rows[0][11:])
+
     # Paged query plumbing
 
     def _measurement_query(self, start: TimeArg, end: TimeArg, plant_id: str | None, line_id: str | None,
@@ -182,7 +200,7 @@ class TelemetrixClient:
 
     def _rollup_query(self, start: TimeArg, end: TimeArg, plant_id: str | None, line_id: str | None,
                       asset_id: str | None, tags: Any, tag_ids: Any) -> _PagedQuery[Rollup]:
-        self._require(self._capabilities.rollups, "Rollups", "001_rollups_and_retention.sql")
+        self._require(self._capabilities.rollups, "Rollups are", "001_rollups_and_retention.sql")
         utc_start, utc_end = interval(start, end)
         sel = _queries.selection(plant_id, line_id, asset_id, tags, tag_ids)
         filters = {**sel.as_filters(), "start": utc_start, "end": utc_end}
@@ -193,7 +211,7 @@ class TelemetrixClient:
 
     def _gap_query(self, start: TimeArg, end: TimeArg, plant_id: str | None, line_id: str | None,
                    asset_id: str | None) -> _PagedQuery[Gap]:
-        self._require(self._capabilities.gaps, "Gaps", "002_plant_events.sql")
+        self._require(self._capabilities.gaps, "Gaps are", "002_plant_events.sql")
         utc_start, utc_end = interval(start, end)
         sel = _queries.selection(plant_id, line_id, asset_id)
         filters = {**sel.as_filters(), "start": utc_start, "end": utc_end}
@@ -230,7 +248,7 @@ class TelemetrixClient:
     def _require(self, available: bool, feature: str, migration: str) -> None:
         if not available:
             raise FeatureUnavailableError(
-                f"{feature} are not available in this database; review and apply "
+                f"{feature} not available in this database; review and apply "
                 f"deploy/sql/migrations/{migration}, then reconnect")
 
     def _ensure_open(self) -> None:
@@ -283,7 +301,7 @@ def _detect(connection: psycopg.Connection[Any], settings: ConnectionSettings) -
     except psycopg.Error as error:
         raise _translate(error, connection, settings, None) from None
     assert row is not None
-    asset, tag, measurement, rollups, gaps, derived, can_write, server_version, timescaledb, user = row
+    asset, tag, measurement, rollups, gaps, derived, lineage, can_write, server_version, timescaledb, user = row
     missing = [name for name, present in (("asset", asset), ("tag", tag), ("measurement", measurement)) if not present]
     if missing:
         raise SchemaMismatchError(
@@ -293,7 +311,7 @@ def _detect(connection: psycopg.Connection[Any], settings: ConnectionSettings) -
         warnings.warn(InsecureRoleWarning(
             f"login {user!r} can write telemetry; the SDK session is read-only, but use a login in the "
             f"{READER_ROLE} role (deploy/sql/migrations/004_query_reader.sql) for analysis"), stacklevel=3)
-    return Capabilities(rollups, gaps, derived, can_write, server_version, timescaledb)
+    return Capabilities(rollups, gaps, derived, lineage, can_write, server_version, timescaledb)
 
 
 def _translate(error: psycopg.Error, connection: psycopg.Connection[Any], settings: ConnectionSettings,

@@ -19,7 +19,7 @@ To hand a consumer a single file, build a wheel and install that:
 ```bash
 python -m pip install build
 python -m build --wheel --outdir dist sdk/python
-pip install dist/telemetrix_query-0.1.0-py3-none-any.whl
+pip install dist/telemetrix_query-0.2.0-py3-none-any.whl
 ```
 
 The only runtime dependency is `psycopg[binary]` 3.2+.
@@ -114,6 +114,7 @@ with connect() as client:
 | `iter_measurements(start, end, …, page_size=)` | iterator of `Measurement` | as above |
 | `rollups(start, end, …, limit=, cursor=)` / `iter_rollups` | `Page[Rollup]` / iterator | hierarchy, `tags`, `tag_ids` |
 | `gaps(start, end, …, limit=, cursor=)` / `iter_gaps` | `Page[Gap]` / iterator | hierarchy |
+| `lineage(tag_id, time)` | `Lineage` of one Measurement | — |
 | `capabilities` | which optional tables exist, whether the login can write | — |
 | `cancel()`, `close()` | | |
 
@@ -135,6 +136,40 @@ These rules are the stable contract of the API ([ADR-0020](../../docs/adr/0020-s
 
 **Retention.** Raw Measurements older than 30 days and Rollups older than one year are dropped by the database (migration 001). Queries over expired data return empty pages.
 
+## Lineage
+
+`lineage()` says where one Measurement comes from. Pass the Tag id and the exact time of a Measurement you have queried:
+
+```python
+with connect() as client:
+    for m in client.measurements(start, end, asset_id="Tank01", tags="TemperatureF", limit=1):
+        lineage = client.lineage(m.tag_id, m.time)
+        print(lineage.run.label, lineage.run.script_version, lineage.definition.parameters)
+        for source in lineage.sources:
+            print(source.asset_id, source.tag, source.time, source.value, source.unit, source.quality.name)
+```
+
+| Field | Holds |
+| --- | --- |
+| `measurement` | the Measurement, with its `batch_id` |
+| `evidence` | `recorded`, or why there are no source Samples |
+| `run` | label, number, status, `script_version`, `calculated_at`, `stored_at`, and the failed runs it replaced |
+| `definition` | `parameters`, `context` (as the script received it), `runtime` (Python, platform, packages) |
+| `script` | text of the script version |
+| `sources` | the Samples it was made from, with unit, raw `status_code`, `quality`, `disposition` and `reason` |
+| `outputs` | the derived Sample itself, with `quality_from` |
+| `batch` | the complete input of the script |
+
+For a raw Measurement of a transformed Batch, `sources` holds its own Sample and `outputs` what the script made from it.
+
+`evidence` is `expired` when the input was dropped after 30 days, `failed` when the run failed, `not-recorded` when it was stored before migration 007, and `not-transformed` when no script received the Sample. The [lineage guide](../../docs/lineage.md) explains the rules for Quality, retention and access.
+
+[`examples/explain_measurement.py`](examples/explain_measurement.py) prints all of this for one Measurement. With `--reproduce` it runs the stored script again on your computer and compares the result, so use it only if you trust everyone who can deploy scripts to the Transformer.
+
+```bash
+python sdk/python/examples/explain_measurement.py --asset Tank01 --tag TemperatureF --reproduce
+```
+
 ## Errors, timeouts and cancellation
 
 | Exception | When |
@@ -144,7 +179,8 @@ These rules are the stable contract of the API ([ADR-0020](../../docs/adr/0020-s
 | `QueryCancelledError` | `client.cancel()` was called from another thread |
 | `PermissionDeniedError` | the login is not in `telemetrix_reader`; the message says what to grant |
 | `SchemaMismatchError` | the database has no `asset` / `tag` / `measurement` table, or the schema changed incompatibly |
-| `FeatureUnavailableError` | Rollups or Gaps were requested but migration 001 or 002 is not applied; the message names the file |
+| `FeatureUnavailableError` | Rollups, Gaps or lineage were requested but migration 001, 002 or 007 is not applied; the message names the file |
+| `MeasurementNotFoundError` | `lineage()` found no Measurement of that Tag at exactly that time (also a `LookupError`) |
 | `InvalidCursorError` | the cursor is malformed or belongs to another query (also a `ValueError`) |
 | `ClientClosedError` | the client was closed |
 
@@ -156,6 +192,7 @@ A client wraps one database connection. Use it as a context manager, or call `cl
 
 | telemetrix-query | Database schema | Python |
 | --- | --- | --- |
+| 0.2.x | as 0.1, and optional migration 007 (lineage) | 3.11+ |
 | 0.1.x | `deploy/sql/init.sql`; optional migrations 001 (Rollups), 002 (Gaps), 003 (derived Tags), 004 (reader role) | 3.11+ |
 
 At connect the client checks that `asset`, `tag` and `measurement` exist and detects the optional tables (`client.capabilities`), so a missing migration produces an error naming the file rather than a SQL error. The package follows SemVer with a 0.x major: a patch release never changes the API, a minor release may. A schema change that renames or removes something the SDK reads ships with a new SDK release in the same change, and this table records it.
@@ -164,6 +201,7 @@ At connect the client checks that `asset`, `tag` and `measurement` exist and det
 
 - [`examples/query_tour.ipynb`](examples/query_tour.ipynb) — notebook: Tag metadata, an Asset's Measurements, Quality filters, Rollups, optional pandas.
 - [`examples/asset_health_report.py`](examples/asset_health_report.py) — post-storage analysis: Quality and null counts per Tag, Rollup summary and Gap time for an Asset.
+- [`examples/explain_measurement.py`](examples/explain_measurement.py) — lineage of one Measurement, and its calculation repeated.
 
 ```bash
 python sdk/python/examples/asset_health_report.py --asset Pump01 --hours 1

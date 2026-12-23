@@ -8,7 +8,7 @@ version = "0.1.0"
 description = "Shared code for Telemetrix post-storage workflows"
 requires-python = ">=3.11"
 # telemetrix-query is installed from sdk/python; it is not published.
-dependencies = ["telemetrix-query>=0.1,<0.2", "psycopg[binary]>=3.2,<4", "prefect==3.9.8"]
+dependencies = ["telemetrix-query>=0.1,<0.3", "psycopg[binary]>=3.2,<4", "prefect==3.9.8"]
 
 [project.optional-dependencies]
 test = ["pytest>=8", "testcontainers>=4.8,<5"]
