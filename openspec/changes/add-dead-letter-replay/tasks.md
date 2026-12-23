@@ -16,7 +16,7 @@ On 2026-12-23 the reviewer asked the agent to work on issue #11 on its own, from
 
 - [x] 3.1 Add the dead letter model and bounded paging with filters; verify unit tests cover both directions, both bounds, time ranges, malformed payloads and dead letters from earlier versions
 - [ ] 3.2 Read `plant.telemetry.dlq` without a consumer group; verify an integration test shows that offsets and groups are unchanged and that an expired offset is reported
-- [ ] 3.3 Add `dead-letters list` and `show`; verify unit tests cover arguments, table and JSON output, escaping of control characters and a missing database
+- [x] 3.3 Add `dead-letters list` and `show`; verify unit tests cover arguments, table and JSON output, escaping of control characters and a missing database
 
 ## 4. Replay
 
@@ -24,7 +24,7 @@ On 2026-12-23 the reviewer asked the agent to work on issue #11 on its own, from
 - [ ] 4.2 Add the replay topic, the publisher and the requester; verify integration tests cover an unchanged key, payload and headers and a failed publication that can be repeated
 - [ ] 4.3 Add the replay consumer and processor with the outcome in the storage transaction; verify unit tests cover every scope and failure class, and integration tests cover a missing Tag, a repeated rejection, a crash before the offset commit and live processing beside a failing replay
 - [ ] 4.4 Let a replay finish a failed transformation; verify integration tests cover a fixed script, a run that already succeeded and Samples that must not be transformed
-- [ ] 4.5 Add `dead-letters replay` and `history`; verify unit tests cover confirmation, waiting, exit codes and refused requests
+- [x] 4.5 Add `dead-letters replay` and `history`; verify unit tests cover confirmation, waiting, exit codes and refused requests
 
 ## 5. Operation
 
