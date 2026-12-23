@@ -15,9 +15,12 @@ public interface IDerivedTagCatalog
         CancellationToken cancellationToken);
 }
 
+// A run that is already stored; Failure is null when it succeeded.
+public sealed record RecordedRun(TransformationFailure? Failure);
+
 public interface ITransformationRunStore
 {
-    Task<bool> ExistsAsync(Guid batchId, string label, CancellationToken cancellationToken);
+    Task<RecordedRun?> FindAsync(Guid batchId, string label, CancellationToken cancellationToken);
     Task<bool> SchemaReadyAsync(CancellationToken cancellationToken);
 }
 

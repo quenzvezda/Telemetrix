@@ -36,7 +36,7 @@ public class DeadLetterTests
         var batch = new TelemetryBatch(1, Guid.NewGuid(), "opcua", "opc.tcp://test:50000", "Plant01", "Line01",
             "Pump01", timestamp, [new BatchSample("Torque", 42, timestamp, timestamp, 0)]);
         using var publisher = new KafkaDeadLetterPublisher(options, TimeProvider.System);
-        await publisher.PublishUnknownTagsAsync(batch, ct);
+        await publisher.PublishUnknownTagsAsync(new RawBatchDelivery(batch, "Pump01", 3, 42), batch, ct);
         using var consumer = new ConsumerBuilder<string, byte[]>(new ConsumerConfig
         {
             BootstrapServers = options.Value.BootstrapServers, GroupId = Guid.NewGuid().ToString(), EnableAutoCommit = false
@@ -44,7 +44,10 @@ public class DeadLetterTests
         consumer.Assign(new TopicPartitionOffset(KafkaOptions.DeadLetterTopic, new Partition(0), Offset.Beginning));
         var received = await Task.Run(() => consumer.Consume(ct), ct);
         Assert.Equal("Pump01", received.Message.Key);
-        Assert.Equal("unknown-tag", Encoding.UTF8.GetString(received.Message.Headers.GetLastBytes("dlq.reason")));
+        Assert.Equal("unknown-tag", Header("dlq.reason"));
+        Assert.Equal("samples", Header("dlq.scope"));
+        Assert.Equal(("plant.telemetry.raw", "3", "42"), (Header("dlq.source.topic"), Header("dlq.source.partition"), Header("dlq.source.offset")));
+        string Header(string name) => Encoding.UTF8.GetString(received.Message.Headers.GetLastBytes(name));
         var restored = TelemetryJson.Deserialize(received.Message.Value);
         Assert.Equal(batch.BatchId, restored.BatchId);
         Assert.Equal(batch.Samples, restored.Samples);

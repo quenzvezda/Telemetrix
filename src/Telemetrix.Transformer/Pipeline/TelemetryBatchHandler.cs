@@ -16,17 +16,14 @@ public sealed class TelemetryBatchHandler(TagResolver resolver, IMeasurementWrit
         using var scope = logger.BeginScope(new Dictionary<string, object?>
             { ["batchId"] = batch.BatchId, ["assetId"] = batch.AssetId });
         var resolution = await resolver.ResolveAsync(batch, cancellationToken);
-        var validated = resolution.KnownSamples.Select(resolved => new ValidatedSample(resolved.Tag.TagId,
-            resolved.Sample.SourceTimestamp, resolved.Sample.Value,
-            RangeCheck.Evaluate(resolved.Sample.Value, QualityMapper.Map(resolved.Sample.StatusCode),
-                resolved.Tag.MinValid, resolved.Tag.MaxValid))).ToArray();
+        var validated = resolution.KnownSamples.Validate();
         // Raw Measurements are final before any script runs; a script only adds a record (ADR-0018).
-        var transformation = transformations is null ? null
-            : await transformations.RunAsync(batch, resolution.KnownSamples, validated, cancellationToken);
+        var transformation = transformations is null ? TransformationResult.None
+            : await transformations.RunAsync(batch, resolution.KnownSamples, validated, replaceFailedRun: false, cancellationToken);
 
         var inserted = await storageRetry.ExecuteAsync(async ct =>
         {
-            try { return await writer.WriteAsync(batch.BatchId, validated, transformation, ct); }
+            try { return await writer.WriteAsync(batch.BatchId, validated, transformation.Record, ct); }
             catch (Exception exception) when (exception is not OperationCanceledException)
             {
                 ct.ThrowIfCancellationRequested();
@@ -34,17 +31,17 @@ public sealed class TelemetryBatchHandler(TagResolver resolver, IMeasurementWrit
                 throw;
             }
         }, cancellationToken);
-        if (transformation is not null)
+        if (transformation.Record is { } run)
         {
-            metrics?.TransformationCompleted(transformation);
-            logger.LogInformation("Transformation {Label} {ScriptVersion} for batch {BatchId}: outcome={Outcome}, inputs={InputCount}, unchanged={UnchangedCount}, modified={ModifiedCount}, flagged={FlaggedCount}, rejected={RejectedCount}, outputs={OutputCount}, durationMs={DurationMs}, error={Error}",
-                transformation.Label, transformation.ScriptVersion, batch.BatchId, transformation.Outcome,
-                transformation.InputCount, transformation.UnchangedCount, transformation.ModifiedCount,
-                transformation.FlaggedCount, transformation.RejectedCount, transformation.OutputCount,
-                Math.Round(transformation.DurationMs, 3), transformation.Error);
+            metrics?.TransformationCompleted(run);
+            logger.LogTransformation(batch.BatchId, run);
         }
+        // Unknown Tags have a dead letter of their own; without a known Sample there is nothing to transform again.
+        if (transformation.Failure is { } failure && resolution.KnownSamples.Count > 0)
+            await deadLetterPublisher.PublishFailedTransformationAsync(delivery,
+                batch.WithSamples(resolution.KnownSamples.Select(known => known.Sample).ToArray()), failure, cancellationToken);
         if (resolution.DeadLetterBatch is { } unknown)
-            await deadLetterPublisher.PublishUnknownTagsAsync(unknown, cancellationToken);
+            await deadLetterPublisher.PublishUnknownTagsAsync(delivery, unknown, cancellationToken);
 
         logger.LogInformation("Processed batch {BatchId} for {AssetId}: known={KnownCount}, inserted={InsertedCount}, unknown={UnknownCount}",
             batch.BatchId, batch.AssetId, validated.Length, inserted, resolution.DeadLetterBatch?.Samples.Count ?? 0);

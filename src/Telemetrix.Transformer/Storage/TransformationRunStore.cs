@@ -6,12 +6,16 @@ namespace Telemetrix.Transformer.Storage;
 
 public sealed class TransformationRunStore(NpgsqlDataSource dataSource) : ITransformationRunStore
 {
-    public async Task<bool> ExistsAsync(Guid batchId, string label, CancellationToken cancellationToken)
+    public async Task<RecordedRun?> FindAsync(Guid batchId, string label, CancellationToken cancellationToken)
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
-        return await connection.ExecuteScalarAsync<bool>(new CommandDefinition(
-            "SELECT EXISTS (SELECT 1 FROM transformation_run WHERE batch_id = @BatchId AND label = @Label)",
-            new { BatchId = batchId, Label = label }, cancellationToken: cancellationToken));
+        var row = await connection.QuerySingleOrDefaultAsync<Row>(new CommandDefinition("""
+            SELECT status AS "Status", script_version AS "ScriptVersion", reason AS "Reason", error AS "Error"
+            FROM transformation_run WHERE batch_id = @BatchId AND label = @Label
+            """, new { BatchId = batchId, Label = label }, cancellationToken: cancellationToken));
+        if (row is null) return null;
+        return new RecordedRun(row.Status == TransformationRecord.Failed
+            ? new TransformationFailure(label, row.ScriptVersion, row.Reason ?? "", row.Error ?? "") : null);
     }
 
     public async Task<bool> SchemaReadyAsync(CancellationToken cancellationToken)
@@ -24,4 +28,6 @@ public sealed class TransformationRunStore(NpgsqlDataSource dataSource) : ITrans
                            WHERE table_name = 'tag' AND column_name = 'derived_by')
             """, cancellationToken: cancellationToken));
     }
+
+    private sealed record Row(string Status, string? ScriptVersion, string? Reason, string? Error);
 }

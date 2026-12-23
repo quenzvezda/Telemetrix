@@ -5,6 +5,7 @@ using Polly;
 using Telemetrix.Contracts;
 using Telemetrix.Transformer.Consuming;
 using Telemetrix.Transformer.Pipeline;
+using Telemetrix.Transformer.Scripting;
 using Telemetrix.Transformer.Storage;
 
 namespace Telemetrix.Transformer.Tests;
@@ -76,7 +77,9 @@ public class OrderingTests
 
     private sealed class UnusedPublisher : IDeadLetterPublisher, IInvalidBatchPublisher
     {
-        public Task PublishUnknownTagsAsync(TelemetryBatch batch, CancellationToken cancellationToken) =>
+        public Task PublishFailedTransformationAsync(RawBatchDelivery delivery, TelemetryBatch inputs, TransformationFailure failure,
+            CancellationToken cancellationToken) => throw new InvalidOperationException("no transformation in this test");
+        public Task PublishUnknownTagsAsync(RawBatchDelivery delivery, TelemetryBatch unknown, CancellationToken cancellationToken) =>
             throw new InvalidOperationException("all tags are known");
         public Task PublishAsync(ConsumeResult<string, byte[]> result, string reason, string error, CancellationToken cancellationToken) =>
             throw new InvalidOperationException("valid batches must not be rejected");

@@ -155,7 +155,8 @@ public class TransformationMetricsTests : IDisposable
     private sealed class Runs : ITransformationRunStore
     {
         public bool Existing { get; init; }
-        public Task<bool> ExistsAsync(Guid batchId, string label, CancellationToken cancellationToken) => Task.FromResult(Existing);
+        public Task<RecordedRun?> FindAsync(Guid batchId, string label, CancellationToken cancellationToken) =>
+            Task.FromResult(Existing ? new RecordedRun(null) : null);
         public Task<bool> SchemaReadyAsync(CancellationToken cancellationToken) => Task.FromResult(true);
     }
 
@@ -184,7 +185,9 @@ public class TransformationMetricsTests : IDisposable
 
     private sealed class DeadLetter : IDeadLetterPublisher
     {
-        public Task PublishUnknownTagsAsync(TelemetryBatch batch, CancellationToken cancellationToken) => Task.CompletedTask;
+        public Task PublishUnknownTagsAsync(RawBatchDelivery delivery, TelemetryBatch unknown, CancellationToken cancellationToken) => Task.CompletedTask;
+        public Task PublishFailedTransformationAsync(RawBatchDelivery delivery, TelemetryBatch inputs, TransformationFailure failure,
+            CancellationToken cancellationToken) => Task.CompletedTask;
     }
 
     private sealed class LogCapture : ILoggerFactory, ILogger

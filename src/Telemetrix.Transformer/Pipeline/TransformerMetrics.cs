@@ -40,7 +40,7 @@ public sealed class TransformerMetrics : IDisposable
 
     public void DeadLetterAcknowledged(string reason) => deadLettered.Add(1,
         new KeyValuePair<string, object?>("reason", reason is "unknown-tag" or "invalid-json" or
-            "schema-violation" or "unsupported-schema-version" ? reason : "other"));
+            "schema-violation" or "unsupported-schema-version" or "transformation-failed" ? reason : "other"));
     // Unregistered labels share one value so a Batch cannot create unbounded metric series.
     public void TransformationCompleted(TransformationRecord record)
     {
