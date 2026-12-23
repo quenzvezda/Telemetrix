@@ -157,7 +157,7 @@ public class TransformationMetricsTests : IDisposable
         public bool Existing { get; init; }
         public Task<RecordedRun?> FindAsync(Guid batchId, string label, CancellationToken cancellationToken) =>
             Task.FromResult(Existing ? new RecordedRun(null) : null);
-        public Task<bool> SchemaReadyAsync(CancellationToken cancellationToken) => Task.FromResult(true);
+        public Task<string?> MissingMigrationAsync(CancellationToken cancellationToken) => Task.FromResult<string?>(null);
     }
 
     private sealed class Catalog : ITagCatalog

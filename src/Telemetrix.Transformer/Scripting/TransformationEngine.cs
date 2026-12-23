@@ -1,4 +1,5 @@
 using System.Buffers;
+using System.Collections.Concurrent;
 using System.Text.Json;
 using Microsoft.Extensions.Options;
 using Telemetrix.Contracts;
@@ -21,25 +22,31 @@ public sealed record RecordedRun(TransformationFailure? Failure);
 public interface ITransformationRunStore
 {
     Task<RecordedRun?> FindAsync(Guid batchId, string label, CancellationToken cancellationToken);
-    Task<bool> SchemaReadyAsync(CancellationToken cancellationToken);
+    // The first migration that scripting needs and the database does not have; null when it is ready.
+    Task<string?> MissingMigrationAsync(CancellationToken cancellationToken);
 }
 
-// Runs one labeled Batch through its script and turns the result into a durable record (ADR-0018).
+// Runs one labeled Batch through its script and turns the result into a durable record (ADR-0018) with its lineage
+// (ADR-0029, ADR-0030).
 public sealed class TransformationEngine(TransformationRegistry registry, ITransformationRuntime runtime,
     IDerivedTagCatalog derivedTags, IOptions<TransformationOptions> options, TimeProvider timeProvider)
 {
     private const int MaxErrorLength = 1024;
+    // One definition per label, as long as the same worker process answers.
+    private readonly ConcurrentDictionary<string, (WorkerEnvironment? Environment, TransformationDefinition Definition)> definitions = new(StringComparer.Ordinal);
 
     public async Task<TransformationRecord> TransformAsync(TelemetryBatch batch, string label,
         IReadOnlyList<ResolvedSample> inputs, IReadOnlyList<ValidatedSample> validated, CancellationToken cancellationToken)
     {
-        var started = timeProvider.GetTimestamp();
+        var (calculatedAt, started) = (timeProvider.GetUtcNow(), timeProvider.GetTimestamp());
+        TransformationDefinition? definition = null;
         var transformation = registry.Find(label);
         if (transformation is null)
             return Failed(TransformationRecord.UnknownLabel, $"Transformation '{label}' is not registered.");
 
-        var response = await runtime.TransformAsync(transformation, BatchJson(batch, inputs, validated),
-            ContextJson(transformation), cancellationToken);
+        var (batchJson, contextJson) = (BatchJson(batch, inputs, validated), ContextJson(transformation));
+        var response = await runtime.TransformAsync(transformation, batchJson, contextJson, cancellationToken);
+        definition = Define(transformation, contextJson, response.Environment);
         if (response.FailureReason is { } reason) return Failed(reason, response.Message ?? "");
 
         ValidatedOutput output;
@@ -70,11 +77,16 @@ public sealed class TransformationEngine(TransformationRegistry registry, ITrans
         {
             var tag = tags[sample.Tag];
             // Lower only: inputs, a flagged input and the script's own Quality, then the derived Tag's range.
-            var quality = sample.Inputs.Max(index => validated[index].Quality);
-            if (sample.Inputs.Any(index => dispositions.ContainsKey(index))) quality = Max(quality, Quality.Uncertain);
-            if (sample.Quality is { } declared) quality = Max(quality, declared);
-            return new ValidatedSample(tag.TagId, sample.SourceTimestamp, sample.Value,
-                RangeCheck.Evaluate(sample.Value, quality, tag.MinValid, tag.MaxValid));
+            var (quality, from) = (sample.Inputs.Max(index => validated[index].Quality), QualityStages.Inputs);
+            if (sample.Inputs.Any(index => dispositions.ContainsKey(index))) Lower(Quality.Uncertain, QualityStages.FlaggedInput);
+            if (sample.Quality is { } declared) Lower(declared, QualityStages.Script);
+            Lower(RangeCheck.Evaluate(sample.Value, quality, tag.MinValid, tag.MaxValid), QualityStages.Range);
+            return new DerivedSample(tag, new ValidatedSample(tag.TagId, sample.SourceTimestamp, sample.Value, quality), from, sample.Inputs);
+
+            void Lower(Quality to, string stage)
+            {
+                if (to > quality) (quality, from) = (to, stage);
+            }
         }).ToArray();
         var stored = output.Dispositions.Select(item => new SampleDisposition(item.Index, inputs[item.Index].Tag.TagId,
             inputs[item.Index].Sample.SourceTimestamp, item.Disposition, item.Reason)).ToArray();
@@ -84,16 +96,28 @@ public sealed class TransformationEngine(TransformationRegistry registry, ITrans
         var modified = referenced.Count(index => !dispositions.ContainsKey(index));
         return new TransformationRecord(label, batch.AssetId, transformation.Version, TransformationRecord.Succeeded,
             null, null, inputs.Count, inputs.Count - modified - flagged - rejected, modified, flagged, rejected,
-            derived, stored, Elapsed());
+            derived.Select(item => item.Sample).ToArray(), stored, Elapsed())
+        {
+            Definition = definition, CalculatedAt = calculatedAt,
+            // Without a known Sample there is no Measurement to explain.
+            Evidence = inputs.Count == 0 ? null : RunEvidence.Create(batchJson, inputs, derived)
+        };
 
         TransformationRecord Failed(string reason, string error) => new(label, batch.AssetId, transformation?.Version,
             TransformationRecord.Failed, reason, error.Length > MaxErrorLength ? error[^MaxErrorLength..] : error,
-            inputs.Count, inputs.Count, 0, 0, 0, [], [], Elapsed());
+            inputs.Count, inputs.Count, 0, 0, 0, [], [], Elapsed()) { Definition = definition, CalculatedAt = calculatedAt };
 
         double Elapsed() => timeProvider.GetElapsedTime(started).TotalMilliseconds;
     }
 
-    private static Quality Max(Quality left, Quality right) => left >= right ? left : right;
+    private TransformationDefinition Define(RegisteredTransformation transformation, byte[] contextJson, WorkerEnvironment? environment)
+    {
+        if (definitions.TryGetValue(transformation.Label, out var known) && ReferenceEquals(known.Environment, environment))
+            return known.Definition;
+        var definition = TransformationDefinition.Create(transformation, contextJson, environment);
+        definitions[transformation.Label] = (environment, definition);
+        return definition;
+    }
 
     private static byte[] BatchJson(TelemetryBatch batch, IReadOnlyList<ResolvedSample> inputs,
         IReadOnlyList<ValidatedSample> validated)
@@ -123,9 +147,9 @@ public sealed class TransformationEngine(TransformationRegistry registry, ITrans
                 writer.WriteString("serverTimestamp", sample.ServerTimestamp.UtcDateTime);
                 writer.WriteNumber("statusCode", sample.StatusCode);
                 writer.WriteString("quality", TransformationOutputValidator.Name(validated[index].Quality));
-                WriteOptional(writer, "unit", tag.Unit);
-                WriteOptional(writer, "minValid", tag.MinValid);
-                WriteOptional(writer, "maxValid", tag.MaxValid);
+                writer.WriteOptional("unit", tag.Unit);
+                writer.WriteOptional("minValid", tag.MinValid);
+                writer.WriteOptional("maxValid", tag.MaxValid);
                 writer.WriteEndObject();
             }
             writer.WriteEndArray();
@@ -150,25 +174,13 @@ public sealed class TransformationEngine(TransformationRegistry registry, ITrans
             {
                 writer.WriteStartObject(name);
                 writer.WriteString("unit", output.Unit);
-                WriteOptional(writer, "minValid", output.MinValid);
-                WriteOptional(writer, "maxValid", output.MaxValid);
+                writer.WriteOptional("minValid", output.MinValid);
+                writer.WriteOptional("maxValid", output.MaxValid);
                 writer.WriteEndObject();
             }
             writer.WriteEndObject();
             writer.WriteEndObject();
         }
         return buffer.WrittenSpan.ToArray();
-    }
-
-    private static void WriteOptional(Utf8JsonWriter writer, string name, string? value)
-    {
-        if (value is null) writer.WriteNull(name);
-        else writer.WriteString(name, value);
-    }
-
-    private static void WriteOptional(Utf8JsonWriter writer, string name, double? value)
-    {
-        if (value is { } number) writer.WriteNumber(name, number);
-        else writer.WriteNull(name);
     }
 }

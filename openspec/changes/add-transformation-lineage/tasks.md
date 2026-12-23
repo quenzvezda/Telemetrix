@@ -8,12 +8,12 @@ On 2026-12-23 the reviewer accepted the recommendations for the four open decisi
 
 ## 2. What ran
 
-- [ ] 2.1 Let the runner report implementation, platform and installed packages, and build the definition from script, context and runtime; verify unit tests cover the reported runtime of the real runner, a stable digest, and a new digest after a change of script, parameter, output or package
+- [x] 2.1 Let the runner report implementation, platform and installed packages, and build the definition from script, context and runtime; verify unit tests cover the reported runtime of the real runner, a stable digest, and a new digest after a change of script, parameter, output or package
 - [ ] 2.2 Add `007_transformation_lineage.sql`; verify an integration test applies all migrations twice on an existing database, that the database refuses changed texts, definitions and runs, and that the reader role can read and not write the new tables
 
 ## 3. What a run was made of
 
-- [ ] 3.1 Record the evidence and calculation time of a run in the engine; verify unit tests cover modified, unchanged, flagged and rejected inputs, an output with two inputs, every stage that decides a Quality, and timestamps finer than a microsecond
+- [x] 3.1 Record the evidence and calculation time of a run in the engine; verify unit tests cover modified, unchanged, flagged and rejected inputs, an output with two inputs, every stage that decides a Quality, and timestamps finer than a microsecond
 - [ ] 3.2 Store definition, run and evidence in the transaction of the Measurements and refuse to start without the migration; verify integration tests cover both examples end to end, a failed transaction, an unusual input, and a database without migration 007 with scripting on and off
 - [ ] 3.3 Keep failed runs that a replay replaces; verify an integration test shows two failed runs and a succeeded one in order with their versions and replay ids
 

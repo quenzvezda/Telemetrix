@@ -118,7 +118,7 @@ public sealed class FailedTransformationTests : IDisposable
     private sealed class Runs(RecordedRun? recorded) : ITransformationRunStore
     {
         public Task<RecordedRun?> FindAsync(Guid batchId, string label, CancellationToken cancellationToken) => Task.FromResult(recorded);
-        public Task<bool> SchemaReadyAsync(CancellationToken cancellationToken) => Task.FromResult(true);
+        public Task<string?> MissingMigrationAsync(CancellationToken cancellationToken) => Task.FromResult<string?>(null);
     }
 
     private sealed class FailingRuntime : ITransformationRuntime

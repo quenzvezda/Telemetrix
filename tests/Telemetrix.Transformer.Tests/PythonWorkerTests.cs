@@ -1,4 +1,6 @@
+using System.Diagnostics;
 using System.Text;
+using System.Text.Json;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Telemetrix.Transformer.Scripting;
@@ -95,6 +97,62 @@ public class PythonWorkerTests
 
         Assert.Equal(PythonWorker.WorkerCrashed, crashed.FailureReason);
         Assert.Null(next.FailureReason);
+    }
+
+    [Fact]
+    public async Task EveryAnswerNamesTheProcessThatGaveIt()
+    {
+        using var directory = new TransformationDirectory().Single("crash", """
+            import os
+            def transform(batch, context):
+                if context["parameters"].get("crash"):
+                    os._exit(9)
+                return {}
+            """);
+        using var worker = directory.Worker();
+        var script = directory.Load().Find("crash")!;
+
+        var first = await worker.TransformAsync(script, Batch, """{"parameters":{}}"""u8.ToArray(), TestContext.Current.CancellationToken);
+        var crashed = await worker.TransformAsync(script, Batch, """{"parameters":{"crash":true}}"""u8.ToArray(), TestContext.Current.CancellationToken);
+        var restarted = await worker.TransformAsync(script, Batch, """{"parameters":{}}"""u8.ToArray(), TestContext.Current.CancellationToken);
+
+        var runtime = first.Environment!.Runtime;
+        Assert.Matches(@"^3\.\d+\.\d+", runtime.GetProperty("python").GetString()!);
+        Assert.Equal("CPython", runtime.GetProperty("implementation").GetString());
+        Assert.StartsWith(OperatingSystem.IsWindows() ? "win" : "linux-", runtime.GetProperty("platform").GetString(), StringComparison.Ordinal);
+        Assert.Equal(TransformationDefinition.Digest(await File.ReadAllBytesAsync(PythonWorker.RunnerPath, TestContext.Current.CancellationToken)),
+            first.Environment.RunnerVersion);
+        Assert.Same(first.Environment, crashed.Environment);
+        Assert.NotSame(first.Environment, restarted.Environment);
+        Assert.Equal(runtime.GetRawText(), restarted.Environment!.Runtime.GetRawText());
+    }
+
+    // The runner lists what a script could import; of two installed versions that is the first on the path.
+    [Fact]
+    public async Task RunnerListsInstalledPackages()
+    {
+        using var directory = new TransformationDirectory();
+        foreach (var (folder, version) in new[] { ("first", "1.2.3"), ("second", "9.9.9") })
+        {
+            var package = Directory.CreateDirectory(Path.Combine(directory.Path, folder, $"telemetrix_demo-{version}.dist-info"));
+            await File.WriteAllTextAsync(Path.Combine(package.FullName, "METADATA"),
+                $"Metadata-Version: 2.1\nName: telemetrix-demo\nVersion: {version}\n", TestContext.Current.CancellationToken);
+        }
+        Directory.CreateDirectory(Path.Combine(directory.Path, "second", "broken-1.0.dist-info"));
+        directory.Script("list.py", """
+            import json, sys
+            sys.path[:0] = sys.argv[1:]
+            import telemetrix_runner
+            print(json.dumps(telemetrix_runner.describe_runtime()["packages"]))
+            """);
+
+        using var python = Process.Start(new ProcessStartInfo(TransformationDirectory.Options().PythonExecutable,
+            ["-I", Path.Combine(directory.Path, "list.py"), Path.Combine(directory.Path, "first"), Path.Combine(directory.Path, "second"),
+                Path.GetDirectoryName(PythonWorker.RunnerPath)!]) { RedirectStandardOutput = true })!;
+        using var packages = JsonDocument.Parse(await python.StandardOutput.ReadToEndAsync(TestContext.Current.CancellationToken));
+
+        Assert.Equal("1.2.3", packages.RootElement.GetProperty("telemetrix-demo").GetString());
+        Assert.False(packages.RootElement.TryGetProperty("broken", out _));
     }
 
     [Theory]

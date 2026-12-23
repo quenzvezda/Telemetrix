@@ -11,7 +11,9 @@ import json
 import os
 import platform
 import sys
+import sysconfig
 import traceback
+from importlib import metadata
 
 CONTRACT_VERSION = 1
 MAX_MESSAGE = 1024
@@ -31,8 +33,7 @@ def main():
     requests = io.TextIOWrapper(sys.stdin.buffer, encoding="utf-8")
 
     apply_memory_limit(args.memory_limit_mb)
-    send(protocol, {"ok": True, "ready": True, "contractVersion": CONTRACT_VERSION,
-                    "python": platform.python_version()})
+    send(protocol, {"ok": True, "ready": True, "contractVersion": CONTRACT_VERSION, "runtime": describe_runtime()})
 
     entries = {}
     for line in requests:
@@ -57,6 +58,20 @@ def apply_memory_limit(megabytes):
         resource.setrlimit(resource.RLIMIT_AS, (limit, limit))
     except (ImportError, ValueError, OSError) as error:
         print(f"memory limit not applied: {error}", file=sys.stderr)
+
+
+def describe_runtime():
+    """What can change a result besides the script: recorded with every run (ADR-0029)."""
+    packages = {}
+    for distribution in metadata.distributions():
+        name = distribution.metadata.get("Name")
+        if name:
+            # The same package can be installed twice; the first one on the path is the one that is imported.
+            packages.setdefault(name, distribution.metadata.get("Version"))
+    return {"python": platform.python_version(), "implementation": platform.python_implementation(),
+            # Not platform.platform(): the kernel in it changes without a deployment and does not affect a result.
+            "platform": "-".join(part for part in (sysconfig.get_platform(), "".join(platform.libc_ver())) if part),
+            "packages": dict(sorted(packages.items()))}
 
 
 def load(entries, request):

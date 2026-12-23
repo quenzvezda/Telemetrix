@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Dapper;
 using Npgsql;
 using NpgsqlTypes;
@@ -10,15 +11,8 @@ namespace Telemetrix.Transformer.Storage;
 public sealed class MeasurementWriter(NpgsqlDataSource dataSource, ILogger<MeasurementWriter> logger,
     TransformerMetrics? metrics = null, TimeProvider? timeProvider = null) : IMeasurementWriter
 {
-    // A failed run stored neither output nor dispositions, so replacing its row leaves nothing behind (ADR-0028).
-    private const string ReplaceFailedRun = """
-        UPDATE SET asset_id = excluded.asset_id, script_version = excluded.script_version, status = excluded.status,
-                reason = excluded.reason, error = excluded.error, input_count = excluded.input_count,
-                unchanged_count = excluded.unchanged_count, modified_count = excluded.modified_count,
-                flagged_count = excluded.flagged_count, rejected_count = excluded.rejected_count,
-                output_count = excluded.output_count, duration_ms = excluded.duration_ms, processed_at = now()
-            WHERE transformation_run.status = 'failed'
-        """;
+    // Definitions this process has stored, so that only the first run of each one writes it (ADR-0029).
+    private readonly ConcurrentDictionary<string, bool> storedDefinitions = new(StringComparer.Ordinal);
 
     public Task<int> WriteAsync(Guid batchId, IReadOnlyList<ValidatedSample> samples,
         CancellationToken cancellationToken) => WriteAsync(batchId, samples, null, cancellationToken);
@@ -34,6 +28,18 @@ public sealed class MeasurementWriter(NpgsqlDataSource dataSource, ILogger<Measu
         bool replaceFailedRun, ReplayReceipt? receipt, CancellationToken cancellationToken)
     {
         if (samples.Count == 0 && transformation is null && receipt is null) return 0;
+        try { return await StoreAsync(batchId, samples, transformation, replaceFailedRun, receipt, cancellationToken); }
+        catch
+        {
+            // A definition that was deleted in the meantime would make every retry fail; the next one writes it again.
+            storedDefinitions.Clear();
+            throw;
+        }
+    }
+
+    private async Task<int?> StoreAsync(Guid batchId, IReadOnlyList<ValidatedSample> samples, TransformationRecord? transformation,
+        bool replaceFailedRun, ReplayReceipt? receipt, CancellationToken cancellationToken)
+    {
         var clock = timeProvider ?? TimeProvider.System;
         var started = clock.GetTimestamp();
 
@@ -43,7 +49,7 @@ public sealed class MeasurementWriter(NpgsqlDataSource dataSource, ILogger<Measu
         // The first durable run record is final: a redelivery or a newer script version adds no derived rows. Only an
         // operator's replay may replace a run that failed.
         var recorded = transformation is not null && await RecordRunAsync(connection, transaction, batchId,
-            transformation, replaceFailedRun, cancellationToken);
+            transformation, replaceFailedRun, receipt?.ReplayId, cancellationToken);
         var staged = recorded && transformation!.Derived.Count > 0 ? [.. samples, .. transformation.Derived] : samples;
 
         var inserted = 0;
@@ -85,29 +91,76 @@ public sealed class MeasurementWriter(NpgsqlDataSource dataSource, ILogger<Measu
         }
         if (recorded && transformation!.Dispositions.Count > 0)
             await RecordDispositionsAsync(connection, transaction, batchId, transformation, cancellationToken);
+        if (recorded && transformation!.Evidence is { } evidence)
+            await RecordEvidenceAsync(connection, transaction, batchId, transformation.Label, evidence, cancellationToken);
         if (receipt is not null)
             await ReplayStore.CompleteAsync(connection, transaction, receipt, inserted, staged.Count - inserted, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
+        if (transformation?.Definition is { } definition) storedDefinitions[definition.Id] = true;
         metrics?.WriteCompleted(inserted, clock.GetElapsedTime(started));
         logger.LogInformation("Stored batch {BatchId}: staged={StagedCount}, inserted={InsertedCount}, duplicates={DuplicateCount}, derived={DerivedCount}",
             batchId, staged.Count, inserted, staged.Count - inserted, recorded ? transformation!.OutputCount : 0);
         return inserted;
     }
 
-    private static async Task<bool> RecordRunAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
-        Guid batchId, TransformationRecord run, bool replaceFailedRun, CancellationToken cancellationToken) =>
-        await connection.ExecuteAsync(new CommandDefinition($"""
-            INSERT INTO transformation_run (batch_id, label, asset_id, script_version, status, reason, error,
-                input_count, unchanged_count, modified_count, flagged_count, rejected_count, output_count, duration_ms)
-            VALUES (@BatchId, @Label, @AssetId, @ScriptVersion, @Status, @Reason, @Error,
-                @InputCount, @UnchangedCount, @ModifiedCount, @FlaggedCount, @RejectedCount, @OutputCount, @DurationMs)
-            ON CONFLICT (batch_id, label) DO {(replaceFailedRun ? ReplaceFailedRun : "NOTHING")}
+    private async Task<bool> RecordRunAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid batchId,
+        TransformationRecord run, bool replaceFailedRun, Guid? replayId, CancellationToken cancellationToken)
+    {
+        var replaced = replaceFailedRun
+            ? await MoveFailedRunAsync(connection, transaction, batchId, run.Label, cancellationToken) : null;
+        if (run.Definition is { } definition && !storedDefinitions.ContainsKey(definition.Id))
+            await RecordDefinitionAsync(connection, transaction, definition, cancellationToken);
+        return await connection.ExecuteAsync(new CommandDefinition("""
+            INSERT INTO transformation_run (batch_id, label, asset_id, script_version, definition_id, status, reason, error,
+                input_count, unchanged_count, modified_count, flagged_count, rejected_count, output_count, duration_ms,
+                calculated_at, run_number, replay_id)
+            VALUES (@BatchId, @Label, @AssetId, @ScriptVersion, @DefinitionId, @Status, @Reason, @Error,
+                @InputCount, @UnchangedCount, @ModifiedCount, @FlaggedCount, @RejectedCount, @OutputCount, @DurationMs,
+                @CalculatedAt, @RunNumber, @ReplayId)
+            ON CONFLICT (batch_id, label) DO NOTHING
             """, new
             {
-                BatchId = batchId, run.Label, run.AssetId, run.ScriptVersion, run.Status, run.Reason, run.Error,
-                run.InputCount, run.UnchangedCount, run.ModifiedCount, run.FlaggedCount, run.RejectedCount,
-                run.OutputCount, run.DurationMs
+                BatchId = batchId, run.Label, run.AssetId, run.ScriptVersion, DefinitionId = run.Definition?.Id, run.Status,
+                run.Reason, run.Error, run.InputCount, run.UnchangedCount, run.ModifiedCount, run.FlaggedCount,
+                run.RejectedCount, run.OutputCount, run.DurationMs, run.CalculatedAt, RunNumber = (replaced ?? 0) + 1,
+                ReplayId = replayId
             }, transaction: transaction, cancellationToken: cancellationToken)) == 1;
+    }
+
+    // Returns the number of the run that was moved, or null when there is no failed run. It had stored neither output
+    // nor dispositions, so nothing else refers to it (ADR-0028, ADR-0030).
+    private static Task<int?> MoveFailedRunAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid batchId,
+        string label, CancellationToken cancellationToken) => connection.ExecuteScalarAsync<int?>(new CommandDefinition("""
+            WITH replaced AS (
+                DELETE FROM transformation_run WHERE batch_id = @BatchId AND label = @Label AND status = 'failed' RETURNING *)
+            INSERT INTO transformation_run_history (batch_id, label, run_number, script_version, definition_id, reason, error,
+                input_count, duration_ms, calculated_at, processed_at, replay_id)
+            SELECT batch_id, label, run_number, script_version, definition_id, reason, error,
+                input_count, duration_ms, calculated_at, processed_at, replay_id FROM replaced
+            RETURNING run_number
+            """, new { BatchId = batchId, Label = label }, transaction, cancellationToken: cancellationToken));
+
+    // Another process may store the same definition at the same moment; the second one waits and then does nothing.
+    private static Task<int> RecordDefinitionAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
+        TransformationDefinition definition, CancellationToken cancellationToken) => connection.ExecuteAsync(new CommandDefinition("""
+            INSERT INTO transformation_script (script_version, source) VALUES (@ScriptVersion, @Source) ON CONFLICT DO NOTHING;
+            INSERT INTO transformation_definition (definition_id, document) VALUES (@Id, @Document::json) ON CONFLICT DO NOTHING;
+            """, definition, transaction, cancellationToken: cancellationToken));
+
+    private static async Task RecordEvidenceAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid batchId,
+        string label, RunEvidence evidence, CancellationToken cancellationToken)
+    {
+        await using var command = new NpgsqlCommand("""
+            INSERT INTO transformation_evidence (last_sample_at, batch_id, label, input, output)
+            VALUES (@time, @batch, @label, @input, @output)
+            """, connection, transaction);
+        command.Parameters.Add(new NpgsqlParameter("time", NpgsqlDbType.TimestampTz) { Value = evidence.LastSampleAt.ToUniversalTime() });
+        command.Parameters.Add(new NpgsqlParameter<Guid>("batch", batchId));
+        command.Parameters.Add(new NpgsqlParameter<string>("label", label));
+        command.Parameters.Add(new NpgsqlParameter<byte[]>("input", evidence.Input) { NpgsqlDbType = NpgsqlDbType.Json });
+        command.Parameters.Add(new NpgsqlParameter<byte[]>("output", evidence.Output) { NpgsqlDbType = NpgsqlDbType.Json });
+        await command.ExecuteNonQueryAsync(cancellationToken);
+    }
 
     private static async Task RecordDispositionsAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
         Guid batchId, TransformationRecord run, CancellationToken cancellationToken)
