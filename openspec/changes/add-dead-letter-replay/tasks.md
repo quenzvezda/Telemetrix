@@ -10,7 +10,7 @@ On 2026-12-23 the reviewer asked the agent to work on issue #11 on its own, from
 
 - [ ] 2.1 Add scope, source location and Sample total to dead letters of unknown Tags and invalid Batches; verify unit tests cover every header and `DeadLetterTests` reads them back from Kafka
 - [ ] 2.2 Dead-letter failed transformations, also after a restart between storage and acknowledgement; verify unit tests cover new, redelivered and empty cases and an integration test finds both dead letters of a mixed Batch
-- [ ] 2.3 Dead-letter Batches whose Asset id or Tag contains a NUL character, which PostgreSQL refuses on every delivery; verify unit tests cover both
+- [x] 2.3 Dead-letter Batches whose Asset id or Tag contains a NUL character, which PostgreSQL refuses on every delivery; verify unit tests cover both
 
 ## 3. Inspection
 
