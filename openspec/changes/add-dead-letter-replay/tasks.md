@@ -31,6 +31,8 @@ On 2026-12-23 the reviewer asked the agent to work on issue #11 on its own, from
 - [ ] 5.1 Add `Replay` settings to Compose and `deploy/.env.example`, and the operator guide `docs/dead-letters.md` with retention, permissions, manual recovery steps, late data and expected outcomes; verify the default stack starts without the new setting
 - [ ] 5.2 Add `scripts/Test-M13Replay.ps1` and CI job `replay-review`, which run the documented commands against the Transformer image; verify the job passes on the PR
 
+Status 2026-12-23: 2.1, 2.2, 3.2, 4.1 to 4.4, 5.1 and 5.2 are written; their container tests have not run on a real Kafka or TimescaleDB yet, only against local stand-ins. They stay open until CI has run them.
+
 ## 6. Milestone verification
 
 - [ ] 6.1 Run the full Release .NET suite with zero warnings and all CI jobs, and record the evidence in `docs/m13-review.md`
