@@ -60,15 +60,15 @@ CREATE OR REPLACE TRIGGER transformation_run_final BEFORE UPDATE ON transformati
 CREATE OR REPLACE TRIGGER transformation_run_history_final BEFORE UPDATE ON transformation_run_history
     FOR EACH ROW EXECUTE FUNCTION refuse_run_update();
 
--- What a succeeded run was made of. Dropped with the Measurements it explains: same time column, same 30 days.
+-- What a succeeded run was made of. Dropped with the Measurements it explains: by source time, after the same 30 days.
+-- Not a reference to transformation_run: every new chunk would lock that table while Batches are being stored.
 CREATE TABLE IF NOT EXISTS transformation_evidence (
     last_sample_at timestamptz NOT NULL,           -- latest source timestamp of the input
     batch_id uuid NOT NULL,
     label text NOT NULL,
     input json NOT NULL,                           -- the batch argument as the script received it
     output json NOT NULL,                          -- derived Samples with the inputs they were made from
-    UNIQUE (batch_id, label, last_sample_at),
-    FOREIGN KEY (batch_id, label) REFERENCES transformation_run
+    UNIQUE (batch_id, label, last_sample_at)
 );
 SELECT create_hypertable('transformation_evidence', by_range('last_sample_at'),
     create_default_indexes => false, if_not_exists => true);

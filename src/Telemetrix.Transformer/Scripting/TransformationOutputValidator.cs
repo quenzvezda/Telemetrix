@@ -97,8 +97,8 @@ public static class TransformationOutputValidator
             if (disposition is not (Flagged or Rejected)) throw Malformed($"{name}.disposition must be flagged or rejected.");
             var reason = item.TryGetProperty("reason", out var text) && text.ValueKind == JsonValueKind.String
                 ? text.GetString() : null;
-            if (string.IsNullOrWhiteSpace(reason) || reason.Length > MaxReasonLength)
-                throw Malformed($"{name}.reason must be a non-empty string of at most {MaxReasonLength} characters.");
+            if (string.IsNullOrWhiteSpace(reason) || reason.Length > MaxReasonLength || reason.Contains('\0'))
+                throw Malformed($"{name}.reason must be a non-empty string of at most {MaxReasonLength} characters without NUL.");
             dispositions.Add(new ScriptDisposition(index, disposition, reason));
         }
         return dispositions;

@@ -38,6 +38,8 @@ public class PythonWorkerTests
     [InlineData("return {'samples': [{'value': float('nan')}]}", PythonWorker.MalformedOutput, "not valid JSON")]
     [InlineData("return {'samples': [{'value': object()}]}", PythonWorker.MalformedOutput, "not valid JSON")]
     [InlineData("return {'samples': [{}, {}, {}]}", PythonWorker.MalformedOutput, "exceed the limit")]
+    [InlineData("raise ValueError('bad name \\udc80')", PythonWorker.ScriptError, "bad name ?")]
+    [InlineData("return {'dispositions': [{'reason': '\\udc80'}]}", PythonWorker.MalformedOutput, "not valid JSON")]
     public async Task PermanentScriptFailuresAreReportedAndTheWorkerKeepsServing(string body, string reason, string message)
     {
         using var directory = new TransformationDirectory().Script("bad.py", $"def transform(batch, context):\n    {body}\n")

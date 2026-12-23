@@ -56,6 +56,7 @@ public class TransformationOutputValidatorTests
     [InlineData("""{"samples":[{"tag":"LevelNorm","value":1,"sourceTimestamp":"2026-10-31T08:00:00Z","inputs":[0]}],"dispositions":[{"index":0,"disposition":"rejected","reason":"bad"}]}""", "rejected input")]
     [InlineData("""{"dispositions":[{"index":0,"disposition":"modified","reason":"x"}]}""", "flagged or rejected")]
     [InlineData("""{"dispositions":[{"index":0,"disposition":"flagged"}]}""", "reason must be")]
+    [InlineData("""{"dispositions":[{"index":0,"disposition":"flagged","reason":"a\u0000b"}]}""", "without NUL")]
     [InlineData("""{"dispositions":[{"index":0,"disposition":"flagged","reason":"a"},{"index":0,"disposition":"rejected","reason":"b"}]}""", "repeats input")]
     [InlineData("""{"dispositions":[{"index":-1,"disposition":"flagged","reason":"a"}]}""", "input index")]
     public void ContractViolationsAreMalformed(string json, string expected)

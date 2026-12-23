@@ -103,8 +103,9 @@ public sealed class TransformationEngine(TransformationRegistry registry, ITrans
             Evidence = inputs.Count == 0 ? null : RunEvidence.Create(batchJson, inputs, derived)
         };
 
+        // The error can quote the script or its input. PostgreSQL has no NUL in text and would refuse the run forever.
         TransformationRecord Failed(string reason, string error) => new(label, batch.AssetId, transformation?.Version,
-            TransformationRecord.Failed, reason, error.Length > MaxErrorLength ? error[^MaxErrorLength..] : error,
+            TransformationRecord.Failed, reason, (error.Length > MaxErrorLength ? error[^MaxErrorLength..] : error).Replace('\0', '\uFFFD'),
             inputs.Count, inputs.Count, 0, 0, 0, [], [], Elapsed()) { Definition = definition, CalculatedAt = calculatedAt };
 
         double Elapsed() => timeProvider.GetElapsedTime(started).TotalMilliseconds;

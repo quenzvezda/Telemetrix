@@ -108,14 +108,17 @@ def transform(entries, request, max_output_samples):
 
 
 def failure(reason, message):
-    return {"ok": False, "reason": reason, "message": message[-MAX_MESSAGE:]}
+    # An error can quote text that is not valid Unicode, such as a badly decoded file name.
+    text = message.encode("utf-8", "replace").decode("utf-8")
+    return {"ok": False, "reason": reason, "message": text[-MAX_MESSAGE:]}
 
 
 def send(protocol, response):
     try:
-        line = json.dumps(response, allow_nan=False, separators=(",", ":"))
+        line = json.dumps(response, allow_nan=False, ensure_ascii=False, separators=(",", ":"))
+        line.encode("utf-8")
     except (TypeError, ValueError, RecursionError) as error:
-        # NaN, infinity and non-JSON objects in a result are malformed output.
+        # NaN, infinity, non-JSON objects and text that is not valid Unicode in a result are malformed output.
         line = json.dumps(failure("malformed-output", f"result is not valid JSON: {error}"))
     protocol.write(line + "\n")
     protocol.flush()

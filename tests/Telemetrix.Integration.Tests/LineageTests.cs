@@ -244,14 +244,24 @@ public class LineageTests
         await using var environment = await LineageEnvironment.StartAsync(ct);
         using var scripts = new TransformationScripts().Add("echo",
             "    return {'samples': [{'tag': 'Echo', 'value': s['value'], 'sourceTimestamp': s['sourceTimestamp'], 'inputs': list(range(len(batch['samples'])))} for s in batch['samples'][:1]]}",
-            new JsonObject { ["Echo"] = new JsonObject { ["unit"] = "\u00b0 <&> \"'" } });
+            new JsonObject { ["Echo"] = new JsonObject { ["unit"] = "\u00b0 <&> \"'" } })
+            .Add("quote", "    raise ValueError(batch['endpoint'] + '\\udc80')");
         // Finer than a microsecond, at the end of the largest Batch the Bridge sends at default settings.
         var time = At(0).AddTicks(1_234_567);
         var samples = Enumerable.Range(0, 500).Select(index => new BatchSample("Level", index == 0 ? 1E+300 : index / 7d, time.AddMilliseconds(index), time, 0x40000000)).ToArray();
         var batch = new TelemetryBatch(2, Guid.NewGuid(), "opcua", "opc.tcp://\0plant\u00e9\ud83d\ude00:4840", "Plant01", "Line01", "Tank01", time, samples, "echo");
 
-        await using (var transformer = environment.Deploy(scripts)) await transformer.ProcessAsync(batch, ct);
+        // A script may also quote such text in its error, together with something that is not Unicode at all.
+        var quoting = new TelemetryBatch(2, Guid.NewGuid(), "opcua", batch.Endpoint, "Plant01", "Line01", "Tank01", time, [new("Temperature", 25, time, time, 0)], "quote");
 
+        await using (var transformer = environment.Deploy(scripts))
+        {
+            await transformer.ProcessAsync(batch, ct);
+            await transformer.ProcessAsync(quoting, ct);
+        }
+
+        Assert.Contains("opc.tcp://\uFFFDplant\u00e9\ud83d\ude00:4840?", Assert.Single(await environment.QueryAsync<string>(
+            "SELECT error FROM transformation_run WHERE batch_id = @BatchId AND status = 'failed'", new { quoting.BatchId }, ct)), StringComparison.Ordinal);
         var trail = await environment.TraceAsync("Echo", At(0).AddTicks(1_234_560), ct);
         Assert.Equal((1E+300, 500, 499 / 7d), (trail.Value, trail.Sources.Length, (double)trail.Sources[499]["value"]!));
         Assert.Equal(batch.Endpoint, Assert.Single(await environment.QueryAsync<string>("SELECT input::text FROM transformation_evidence", null, ct)) is var input

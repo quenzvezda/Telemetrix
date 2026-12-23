@@ -52,6 +52,11 @@ internal sealed class TransformationDirectory : IDisposable
 
     public void Dispose()
     {
-        if (Directory.Exists(Path)) Directory.Delete(Path, true);
+        for (var attempt = 0; Directory.Exists(Path); attempt++)
+        {
+            try { Directory.Delete(Path, true); }
+            // Windows keeps the folder until the stopped Python worker, whose working folder it is, has gone.
+            catch (IOException) when (attempt < 50) { Thread.Sleep(100); }
+        }
     }
 }
