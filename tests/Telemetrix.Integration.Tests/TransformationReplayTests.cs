@@ -72,8 +72,8 @@ public class TransformationReplayTests
             Assert.Equal(changed, runs[following.BatchId].Version);
             // Lineage is written with the Measurements, so it names the version that calculated them.
             var lineage = (await connection.QueryAsync<(Guid BatchId, string Version)>(new CommandDefinition("""
-                SELECT batch_id, d.script_version FROM transformation_run r JOIN transformation_definition d USING (definition_id)
-                JOIN transformation_evidence e USING (batch_id, label)
+                SELECT batch_id, d.script_version FROM transformation_run r JOIN transformation_evidence e USING (batch_id, label)
+                JOIN transformation_definition d USING (definition_id)
                 """, cancellationToken: ct))).ToDictionary(run => run.BatchId, run => run.Version);
             Assert.Equal(runs.ToDictionary(run => run.Key, run => run.Value.Version), lineage);
             // Derived rows keep source timestamps and per-Asset order; one version per Batch.
