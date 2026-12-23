@@ -131,7 +131,7 @@ Exit code 0 of a replay means that every dead letter it replayed is stored. With
 - **Live data first.** Replays use their own topic, consumer group and Python worker, one Batch at a time and at most 10 per second (`Replay:MaxBatchesPerSecond`). Live Batches do not wait for them, and the offsets of group `transformer` do not move.
 - **Late by definition.** Replayed Samples are stored after newer ones, under their own source timestamps. The order of live Batches is not affected.
 - **Current Tag settings.** The valid range at the time of the replay decides the Quality. After changing the range of an existing Tag, restart the Transformer first.
-- **Whole Batches for scripts.** Rejected Samples of a labeled Batch are stored but not transformed on their own. A run that succeeded is never replaced.
+- **Whole Batches for scripts.** Rejected Samples of a labeled Batch are stored but not transformed on their own. A run that succeeded is never replaced. A failed one that a replay replaces stays on record, see [where a Measurement comes from](lineage.md#after-deployments-crashes-and-replays).
 
 ## After a replay of old data
 
@@ -164,7 +164,7 @@ There is no login of its own: whoever can run the command has the Transformer's 
 | --- | --- | --- |
 | `list`, `show` | read `plant.telemetry.dlq`, describe group `telemetrix-dead-letters` | select on `dead_letter_replay` (optional) |
 | `replay` | also write `plant.telemetry.replay` | select, insert and update on `dead_letter_replay` |
-| Transformer | create and read `plant.telemetry.replay`, read group `transformer-replay` | as before, and select and update on `dead_letter_replay`, update on `transformation_run` |
+| Transformer | create and read `plant.telemetry.replay`, read group `transformer-replay` | as before, and select and update on `dead_letter_replay`, delete on `transformation_run`, select and insert on `transformation_run_history` |
 
 Members of `telemetrix_reader` can read `dead_letter_replay`, for example for a report. Give `--operator` your name: inside the container the default is the container's user.
 

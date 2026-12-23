@@ -30,7 +30,7 @@ Lineage is recorded by itself as soon as [transformations](../deploy/transformat
 python sdk/python/examples/explain_measurement.py --asset Tank01 --tag TemperatureF
 ```
 
-This takes the latest Measurement of the last hour; `--at` names another one by its exact time. A temperature that was converted from Celsius:
+This takes the latest Measurement of the last hour. `--quality uncertain` takes the latest one of that Quality, and `--at` names one by its exact time. A temperature that was converted from Celsius:
 
 ```text
 Tank01 TemperatureF = 77 degF, GOOD at 2026-12-23T08:00:00+00:00
@@ -45,6 +45,10 @@ Tank01 TemperatureF = 77 degF, GOOD at 2026-12-23T08:00:00+00:00
 ```
 
 An outlier. The pump reported 79 m3/h with a good status code, but the value before it was 52, and `pump-cleaning` accepts a step of at most 15. It flagged the Sample and held 52, so the cleaned value is only Uncertain:
+
+```powershell
+python sdk/python/examples/explain_measurement.py --asset Pump01 --tag FlowRateClean --quality uncertain
+```
 
 ```text
 Pump01 FlowRateClean = 52 m3/h, UNCERTAIN at 2026-12-23T08:00:02.123456+00:00

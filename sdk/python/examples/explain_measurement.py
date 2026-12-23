@@ -1,7 +1,8 @@
 """Explain where one Measurement comes from and, on request, calculate it again.
 
     python explain_measurement.py --asset Tank01 --tag TemperatureF
-    python explain_measurement.py --asset Pump01 --tag FlowRateClean --at 2026-12-23T08:00:02.123456Z --reproduce
+    python explain_measurement.py --asset Pump01 --tag FlowRateClean --quality uncertain --reproduce
+    python explain_measurement.py --asset Tank01 --tag TemperatureF --at 2026-12-23T08:00:00Z
 
 Without --at it takes the latest Measurement of the last hour. --reproduce runs the script that is stored in the
 database on this computer, so use it only if you trust everyone who can deploy scripts to the Transformer.
@@ -44,27 +45,28 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--asset", required=True)
     parser.add_argument("--tag", required=True)
     parser.add_argument("--at", type=datetime.fromisoformat, help="ISO-8601 with offset; default the latest of the last hour")
+    parser.add_argument("--quality", choices=[quality.name.lower() for quality in Quality], help="only a Measurement of this Quality")
     parser.add_argument("--reproduce", action="store_true", help="run the stored script again and compare the result")
     args = parser.parse_args(argv)
 
     with connect() as client:
-        measurement = find(client, args.asset, args.tag, args.at)
+        measurement = find(client, args.asset, args.tag, args.at, args.quality)
         if measurement is None:
-            print(f"No Measurement of {args.asset} {args.tag} {'at ' + args.at.isoformat() if args.at else 'in the last hour'}")
+            print(f"No {(args.quality + ' ') if args.quality else ''}Measurement of {args.asset} {args.tag} "
+                  f"{'at ' + args.at.isoformat() if args.at else 'in the last hour'}")
             return 1
         lineage = client.lineage(measurement.tag_id, measurement.time)
     explain(lineage)
     return 0 if not args.reproduce or compare(lineage) else 1
 
 
-def find(client: TelemetrixClient, asset: str, tag: str, at: datetime | None) -> Measurement | None:
-    if at is not None:
-        return next(iter(client.measurements(at, at + timedelta(microseconds=1), asset_id=asset, tags=tag)), None)
-    now = datetime.now(timezone.utc)
-    latest = None
-    for latest in client.iter_measurements(now - timedelta(hours=1), now, asset_id=asset, tags=tag):
+def find(client: TelemetrixClient, asset: str, tag: str, at: datetime | None, quality: str | None) -> Measurement | None:
+    """The Measurement at that time, or the latest of the last hour."""
+    start, end = (at, at + timedelta(microseconds=1)) if at else (datetime.now(timezone.utc) - timedelta(hours=1), datetime.now(timezone.utc))
+    found = None
+    for found in client.iter_measurements(start, end, asset_id=asset, tags=tag, qualities=quality):
         pass
-    return latest
+    return found
 
 
 def explain(lineage: Lineage) -> None:

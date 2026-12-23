@@ -168,6 +168,14 @@ def test_examples_explain_and_repeat_a_conversion(explain, second, value, qualit
     assert f"  Reproduced: {value}, {quality}, the same as stored\n" in text
 
 
+def test_examples_find_a_measurement_by_quality(explain):
+    assert explain("Pump01", "FlowRateClean", CLEANED.at(2), "--quality", "uncertain")[0] == 0
+
+    code, text = explain("Pump01", "FlowRateClean", CLEANED.at(2), "--quality", "bad")
+
+    assert (code, text) == (1, f"No bad Measurement of Pump01 FlowRateClean at {CLEANED.at(2).isoformat()}\n")
+
+
 def test_examples_report_another_result(explain):
     code, text = explain("Tank01", "TemperatureF", CHANGED.at(0), "--reproduce")
 

@@ -1,5 +1,18 @@
 # Spec Delta
 
+## ADDED Requirements
+
+### Requirement: Text from scripts can always be stored
+The transformer SHALL store a run whatever text its script raises or returns. In an error, a NUL character or text that is not valid Unicode SHALL be replaced; in a result, it SHALL make the output `malformed-output` (FR-27, FR-28, NFR-01).
+
+#### Scenario: Error quotes a NUL character
+- **WHEN** a script raises an error that holds a NUL character and a lone surrogate
+- **THEN** the run is recorded with reason `script-error` and a readable error, the raw Measurements are stored, and the next Batch is processed
+
+#### Scenario: Reason that cannot be stored
+- **WHEN** a script flags a Sample with a reason that holds a NUL character
+- **THEN** the run is recorded as failed with reason `malformed-output`
+
 ## MODIFIED Requirements
 
 ### Requirement: Atomic transformation record

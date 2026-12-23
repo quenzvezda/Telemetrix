@@ -154,7 +154,7 @@ try {
     Assert-That ($text.Contains('Reproduced: 77 degF, GOOD, the same as stored')) 'the calculation is repeated with the same result'
 
     Send-Batch 'Pump01' 'pump-cleaning' 'FlowRate' 50, 52, 79 | Out-Null
-    Invoke-Explain --asset Pump01 --tag FlowRateClean --reproduce
+    Invoke-Explain --asset Pump01 --tag FlowRateClean --quality uncertain --reproduce
     Assert-That ($code -eq 0 -and $text -match 'Pump01 FlowRateClean = 52 m3/h, UNCERTAIN at') 'the held value is Uncertain'
     Assert-That ($text.Contains('Quality UNCERTAIN: the script flagged a source Sample')) 'the reason for the Quality is given'
     Assert-That ($text -match 'Pump01 FlowRate = 79 m3/h, GOOD at \S+, status 0x00000000: flagged, step \+27 exceeds 15; held 52') 'the outlier is shown as the plant sent it'
