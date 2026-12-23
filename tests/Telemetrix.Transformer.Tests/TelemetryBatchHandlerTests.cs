@@ -4,6 +4,7 @@ using Polly;
 using Telemetrix.Contracts;
 using Telemetrix.Transformer.Consuming;
 using Telemetrix.Transformer.Pipeline;
+using Telemetrix.Transformer.Scripting;
 using Telemetrix.Transformer.Storage;
 
 namespace Telemetrix.Transformer.Tests;
@@ -93,9 +94,11 @@ public class TelemetryBatchHandlerTests
     {
         public TelemetryBatch? Batch { get; private set; }
         public Exception? Failure { get; init; }
-        public Task PublishUnknownTagsAsync(TelemetryBatch batch, CancellationToken cancellationToken)
+        public Task PublishFailedTransformationAsync(RawBatchDelivery delivery, TelemetryBatch inputs, TransformationFailure failure,
+            CancellationToken cancellationToken) => throw new InvalidOperationException("no transformation in this test");
+        public Task PublishUnknownTagsAsync(RawBatchDelivery delivery, TelemetryBatch unknown, CancellationToken cancellationToken)
         {
-            Batch = batch;
+            Batch = unknown;
             return Failure is { } failure ? Task.FromException(failure) : Task.CompletedTask;
         }
     }

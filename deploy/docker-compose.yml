@@ -64,6 +64,8 @@ services:
       Telemetry__Prometheus__Enabled: "true"
       Transformations__Enabled: "${TRANSFORMATIONS_ENABLED:-false}"
       Transformations__Directory: /transformations
+      # Needs deploy/sql/migrations/006_dead_letter_replay.sql; see docs/dead-letters.md.
+      Replay__Enabled: "${DEAD_LETTER_REPLAY_ENABLED:-false}"
     ports: ["5102:5102"]
     volumes:
       # Scripts are trusted configuration; mounted read-only (ADR-0016).

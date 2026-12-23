@@ -7,6 +7,7 @@ using Polly;
 using Telemetrix.Contracts;
 using Telemetrix.Transformer.Consuming;
 using Telemetrix.Transformer.Pipeline;
+using Telemetrix.Transformer.Scripting;
 using Telemetrix.Transformer.Storage;
 
 namespace Telemetrix.Transformer.Tests;
@@ -73,7 +74,9 @@ public class CorrelatedLoggingTests
 
     private sealed class DeadLetter : IDeadLetterPublisher
     {
-        public Task PublishUnknownTagsAsync(TelemetryBatch batch, CancellationToken cancellationToken) => throw new InvalidOperationException();
+        public Task PublishUnknownTagsAsync(RawBatchDelivery delivery, TelemetryBatch unknown, CancellationToken cancellationToken) => throw new InvalidOperationException();
+        public Task PublishFailedTransformationAsync(RawBatchDelivery delivery, TelemetryBatch inputs, TransformationFailure failure,
+            CancellationToken cancellationToken) => throw new InvalidOperationException("no transformation in this test");
     }
 
     private sealed class Capture : ILoggerProvider, ISupportExternalScope

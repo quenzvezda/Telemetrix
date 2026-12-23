@@ -82,8 +82,16 @@ What a transformation decided about one input sample: unchanged, modified, flagg
 _Avoid_: Verdict, status
 
 **Dead-letter**:
-A batch the transformer cannot process, set aside with the reason instead of blocking the stream.
+What the transformer could not process, set aside with the reason instead of blocking the stream: a whole batch, the samples of unknown tags, or the samples of a failed transformation. Its scope says which.
 _Avoid_: Error queue, poison message
+
+**Replay**:
+An operator's request to process a dead-letter again, unchanged, after its cause is fixed. Redelivery by Kafka and the bridge draining its buffer happen by themselves and are not replays in this sense.
+_Avoid_: Retry, redrive, reprocess
+
+**Attempt**:
+One replay of one dead-letter. Its publication (did Kafka accept it) and its outcome (what was stored) are two different facts.
+_Avoid_: Job, request
 
 ## Consumers
 

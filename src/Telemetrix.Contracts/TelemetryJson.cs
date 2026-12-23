@@ -60,6 +60,9 @@ public static class TelemetryJson
             || string.IsNullOrWhiteSpace(batch.LineId) || string.IsNullOrWhiteSpace(batch.AssetId)
             || batch.Samples.Count == 0 || batch.Samples.Any(sample => sample is null || string.IsNullOrWhiteSpace(sample.Tag)))
             throw new TelemetryValidationException("schema-violation", "Batch identity and sample tags must be present and nonempty.");
+        // PostgreSQL has no NUL in text: such a name would fail on every delivery and block the stream.
+        if (batch.AssetId.Contains('\0') || batch.Samples.Any(sample => sample.Tag.Contains('\0')))
+            throw new TelemetryValidationException("schema-violation", "The asset id and sample tags must not contain a NUL character.");
         if (batch.Transformation is { } label)
         {
             if (batch.SchemaVersion == TelemetryBatch.UnlabeledSchemaVersion)

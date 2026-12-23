@@ -29,6 +29,8 @@ public class InvalidBatchTests
     [InlineData("v1-label", "schema-violation")]
     [InlineData("path-label", "schema-violation")]
     [InlineData("newline-label", "schema-violation")]
+    [InlineData("nul-tag", "schema-violation")]
+    [InlineData("nul-asset", "schema-violation")]
     public void InvalidPayloadIsAcknowledgedByDlqBeforeCommitting(string kind, string reason)
     {
         var result = Result(kind);
@@ -108,6 +110,8 @@ public class InvalidBatchTests
             case "v1-label": json["transformation"] = "celsius-to-fahrenheit"; break;
             case "path-label": json["schemaVersion"] = 2; json["transformation"] = "../evil.py"; break;
             case "newline-label": json["schemaVersion"] = 2; json["transformation"] = "pump-cleaning\n"; break;
+            case "nul-tag": sample["tag"] = "Flow\0Rate"; break;
+            case "nul-asset": json["assetId"] = "Pump01\0"; break;
             case "missing": json.AsObject().Remove("batchId"); break;
             case "missing-value": sample.AsObject().Remove("value"); break;
             case "missing-time": sample.AsObject().Remove("sourceTimestamp"); break;

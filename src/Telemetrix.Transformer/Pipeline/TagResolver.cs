@@ -47,10 +47,7 @@ public sealed class TagResolver(ITagCatalog catalog, IOptions<TagResolutionOptio
                 else known.Add(new ResolvedSample(sample, tag));
             }
 
-            var deadLetter = unknown.Count == 0 ? null : new TelemetryBatch(batch.SchemaVersion,
-                batch.BatchId, batch.Source, batch.Endpoint, batch.PlantId, batch.LineId,
-                batch.AssetId, batch.CreatedAt, unknown, batch.Transformation);
-            return new TagResolution(known, deadLetter);
+            return new TagResolution(known, unknown.Count == 0 ? null : batch.WithSamples(unknown));
         }
         finally { gate.Release(); }
     }

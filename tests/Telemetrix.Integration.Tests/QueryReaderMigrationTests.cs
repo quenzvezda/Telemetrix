@@ -7,7 +7,7 @@ namespace Telemetrix.Integration.Tests;
 public class QueryReaderMigrationTests
 {
     private static readonly string[] ReadableRelations =
-        ["asset", "tag", "measurement", "measurement_1m", "plant_event", "transformation_run", "sample_disposition"];
+        ["asset", "tag", "measurement", "measurement_1m", "plant_event", "transformation_run", "sample_disposition", "dead_letter_replay"];
 
     [Fact]
     public async Task ReaderRoleMayOnlySelectIncludingTablesAddedLater()

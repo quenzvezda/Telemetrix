@@ -54,9 +54,9 @@ public class TransformationStorageTests
         var batchId = Guid.NewGuid();
         ValidatedSample[] raw = [new(7, T0, 25, Quality.Good), new(7, T0.AddSeconds(1), 30, Quality.Good)];
 
-        Assert.False(await runs.ExistsAsync(batchId, "celsius-to-fahrenheit", ct));
+        Assert.Null(await runs.FindAsync(batchId, "celsius-to-fahrenheit", ct));
         Assert.Equal(4, await writer.WriteAsync(batchId, raw, Record("sha256:" + new string('a', 64), derived.TagId, 77, 86), ct));
-        Assert.True(await runs.ExistsAsync(batchId, "celsius-to-fahrenheit", ct));
+        Assert.Null(Assert.IsType<RecordedRun>(await runs.FindAsync(batchId, "celsius-to-fahrenheit", ct)).Failure);
         // A replay after a script change: raw rows and the run record stay, no derived row of the new version is added.
         Assert.Equal(0, await writer.WriteAsync(batchId, raw, Record("sha256:" + new string('b', 64), derived.TagId, 1, 2) with
         {

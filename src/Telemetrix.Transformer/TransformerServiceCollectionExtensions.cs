@@ -3,6 +3,7 @@ using Polly;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Telemetrix.Transformer.Consuming;
+using Telemetrix.Transformer.DeadLetters;
 using Telemetrix.Transformer.Pipeline;
 using Telemetrix.Transformer.Scripting;
 using Telemetrix.Transformer.Storage;
@@ -31,6 +32,29 @@ public static class TransformerServiceCollectionExtensions
             services.AddSingleton<PlantEventWriter>();
             services.AddHostedService<PlantEventConsumer>();
         }
+        return services.AddReplay(configuration);
+    }
+
+    private static IServiceCollection AddReplay(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddOptions<ReplayOptions>().Bind(configuration.GetSection(ReplayOptions.SectionName))
+            // Slower than one in ten seconds would come close to the time after which Kafka gives up on a consumer.
+            .Validate(options => options.MaxBatchesPerSecond is >= 0.1 and <= 1000,
+                "Replay:MaxBatchesPerSecond must be between 0.1 and 1000.").ValidateOnStart();
+        if (!configuration.GetValue<bool>($"{ReplayOptions.SectionName}:Enabled")) return services;
+        services.AddSingleton<IReplayOutcomes, ReplayStore>();
+        // Its own Tag cache and Python worker: the live path would otherwise wait behind a replay's lookups and scripts.
+        services.AddKeyedSingleton<TagResolver>(ReplayOptions.SectionName);
+        if (TransformationsEnabled(configuration)) services.AddKeyedSingleton<PythonWorker>(ReplayOptions.SectionName);
+        services.AddSingleton(provider =>
+        {
+            var stage = provider.GetKeyedService<PythonWorker>(ReplayOptions.SectionName) is { } worker
+                ? ActivatorUtilities.CreateInstance<TransformationStage>(provider, ActivatorUtilities.CreateInstance<TransformationEngine>(provider, worker))
+                : provider.GetRequiredService<TransformationStage>();
+            return ActivatorUtilities.CreateInstance<ReplayProcessor>(provider,
+                provider.GetRequiredKeyedService<TagResolver>(ReplayOptions.SectionName), stage);
+        });
+        services.AddHostedService<ReplayConsumer>();
         return services;
     }
 

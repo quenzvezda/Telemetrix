@@ -106,7 +106,8 @@ Scale it by cloning the line: 10 lines × 7 tags at 1 Hz is 70 samples/s, enough
 | --- | --- | --- | --- | --- |
 | `plant.telemetry.raw` | assetId | 6 | 7 days | Bridge → Transformer |
 | `plant.telemetry.clean` | assetId | 6 | 7 days | Transformer → any future consumer (optional) |
-| `plant.telemetry.dlq` | original key | 1 | 30 days | Transformer → you, for inspection |
+| `plant.telemetry.dlq` | original key | 1 | 30 days | Transformer → operators, for inspection and replay |
+| `plant.telemetry.replay` | original key | 1 | 7 days | Operator command → Transformer (only when replay is enabled, ADR-0026) |
 | `plant.events` | assetId | 3 | 30 days | Bridge → Transformer (connection lost/restored, gaps) |
 
 ### Batch message (`plant.telemetry.raw`)
@@ -225,6 +226,10 @@ IDs let you reference requirements from tests and commit messages. "Must" items 
 | FR-61 | Workflows | Let users add Python flows and dependencies, run them on demand or on a schedule, and inspect runs and logs (ADR-0022) | Could |
 | FR-62 | Workflows | Provide an example analysis over fixed UTC windows with a per-asset watermark, a lookback for late measurements, repeatable results and explicit backfill (ADR-0023) | Could |
 | FR-63 | Database | Store analysis results in dedicated tables written only through the `telemetrix_analysis_writer` role (migration 005); measurements stay read-only for workflows (ADR-0024) | Could |
+| FR-70 | Transformer | Let operators list and inspect dead letters by time, asset, batch id and reason with payload, key, headers and Kafka location, without touching consumer offsets (ADR-0025) | Could |
+| FR-71 | Transformer | Replay selected dead letters unchanged through `plant.telemetry.replay`, rate limited and apart from the live stream, without automatic replays or loops (ADR-0026) | Could |
+| FR-72 | Database | Record every replay attempt with operator, time, destination and publication, and its processing outcome in the same transaction as the measurements (migration 006, ADR-0027) | Could |
+| FR-73 | Transformer | Dead-letter failed transformations, and let an explicit replay replace a failed run (ADR-0028) | Could |
 
 ## Non-functional requirements
 

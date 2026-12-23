@@ -6,6 +6,8 @@
   <ItemGroup Label="Hosting">
     <PackageVersion Include="Microsoft.Extensions.Hosting" Version="10.0.13" />
     <PackageVersion Include="Microsoft.Extensions.Resilience" Version="10.11.0" />
+    <!-- 2.0.x is the servicing line for .NET 10. -->
+    <PackageVersion Include="System.CommandLine" Version="2.0.16" />
   </ItemGroup>
   <ItemGroup Label="OPC UA">
     <PackageVersion Include="OPCFoundation.NetStandard.Opc.Ua.Client" Version="2.0.1" />
