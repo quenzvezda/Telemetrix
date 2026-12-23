@@ -14,7 +14,7 @@ On 2026-12-23 the reviewer asked the agent to work on issue #11 on its own, from
 
 ## 3. Inspection
 
-- [ ] 3.1 Add the dead letter model and bounded paging with filters; verify unit tests cover both directions, both bounds, time ranges, malformed payloads and dead letters from earlier versions
+- [x] 3.1 Add the dead letter model and bounded paging with filters; verify unit tests cover both directions, both bounds, time ranges, malformed payloads and dead letters from earlier versions
 - [ ] 3.2 Read `plant.telemetry.dlq` without a consumer group; verify an integration test shows that offsets and groups are unchanged and that an expired offset is reported
 - [ ] 3.3 Add `dead-letters list` and `show`; verify unit tests cover arguments, table and JSON output, escaping of control characters and a missing database
 
