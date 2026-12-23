@@ -23,3 +23,5 @@ Transformations are stateless per Batch. Windowed logic (for example an outlier 
 ## Consequences
 
 Migration `003_transformations.sql` adds `tag.derived_by`, `transformation_run` and `sample_disposition`; it is required only when scripting is enabled. Rollups and retention apply to derived Tags like any other Tag. Lineage is per Batch: a derived Measurement's `batch_id` and Tag `derived_by` lead to the run row with the script version, and the same `batch_id` identifies its raw inputs. Re-transforming history with a new script version needs controlled replay, which is out of scope here.
+
+Amended by ADR-0028: a failed run is also dead-lettered, and an operator's replay may replace it.

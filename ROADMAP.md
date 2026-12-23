@@ -24,6 +24,7 @@ Requirement IDs (FR-xx / NFR-xx) are defined in [docs/plant-telemetry-pipeline.m
 | M10 | Python transformations ([issue #7](https://github.com/quenzvezda/Telemetrix/issues/7)) | `add-python-transformations` | FR-21, FR-24, FR-26, FR-27, FR-28, NFR-01, NFR-03, NFR-05, NFR-06, NFR-07, NFR-12 | Two Asset Batches select two registered Python scripts by label; raw Measurements stay intact, derived Measurements and every failure are recorded, and replay after a script change stores nothing twice | Done |
 | M11 | Query SDK ([issue #8](https://github.com/quenzvezda/Telemetrix/issues/8)) | `add-query-sdk` | FR-50, FR-51, FR-52, NFR-10, NFR-13 | A separate consumer installs the Python package and, as a read-only login, queries Tag metadata, an Asset's Measurements with a Quality filter and one-minute Rollups without writing SQL | In review |
 | M12 | Post-storage workflows ([issue #9](https://github.com/quenzvezda/Telemetrix/issues/9)) | `add-prefect-workflows` | FR-60, FR-61, FR-62, FR-63, NFR-01, NFR-10, NFR-13 | A documented command starts the optional Prefect bundle; the example flow runs manually and on a schedule, stores one result per Tag and window even after a crash, late data or a repeated backfill, and stopping Prefect leaves ingestion running | In review |
+| M13 | Dead-letter inspection and replay ([issue #11](https://github.com/quenzvezda/Telemetrix/issues/11)) | `add-dead-letter-replay` | FR-70, FR-71, FR-72, FR-73, FR-21, FR-23, NFR-01, NFR-03, NFR-05, NFR-10, NFR-12, NFR-13 | An operator finds a rejected Batch with one command, adds the missing Tag and replays it; the rejected Samples are stored once, the attempt says so, and live consumption is untouched | In progress |
 
 M3 was accepted and archived on 2026-10-18 with all 14 tasks complete. Its four capabilities are in main specs; see the [archived change](openspec/changes/archive/2026-10-18-add-end-to-end-slice/) and [review evidence](docs/m3-group6-review.md). The observed stopped-consumer backlog remains documented; zero lag and M4 delivery guarantees are not claimed.
 
@@ -51,6 +52,8 @@ On 2026-12-22 the reviewer approved merging [PR #15](https://github.com/quenzvez
 
 M12 started on 2026-12-22 from backlog [issue #9](https://github.com/quenzvezda/Telemetrix/issues/9). The [plan](openspec/changes/add-prefect-workflows/) was implemented on a machine without Docker, so on 2026-12-22 the reviewer approved running the container tests and the bundle smoke test in CI only; all nine checks pass. M12 stays *In review* and its change unarchived until the manual checks in the [review package](docs/m12-review.md) pass (tasks 3.2 and 5.2), which start with the deferred M11 checks.
 
+M13 started on 2026-12-23 from backlog [issue #11](https://github.com/quenzvezda/Telemetrix/issues/11). The reviewer asked the agent to work on it on its own, from research to implementation. The open decisions follow the agent's recommendation and are recorded for review in [ADR-0025](docs/adr/0025-operate-dead-letters-with-a-transformer-command.md) to [ADR-0028](docs/adr/0028-dead-letter-failed-transformations.md). Final acceptance and archival remain the reviewer's.
+
 NFR-13 (tests) is not a milestone: every change lands its own unit and integration tests, and CI (`.github/workflows/ci.yml`) stays green.
 
 ## Open decisions
@@ -58,6 +61,8 @@ NFR-13 (tests) is not a milestone: every change lands its own unit and integrati
 No open decisions remain. D5 was resolved after the approved M8 measurement checkpoint; final outcomes are recorded in `docs/adr/` and the affected planning artifacts.
 
 ## Resolved decisions
+
+- M13 design (issue #11): an operator command of the Transformer instead of a web page (ADR-0025), replay through a topic the Transformer owns and apart from the live stream (ADR-0026), attempts whose outcome is committed with the Measurements (ADR-0027), and failed transformations as dead letters (ADR-0028). Recommended by the agent at the reviewer's request; pending review.
 
 - M12 design (issue #9): one serving runner container with SQLite metadata, polling with a per-Asset watermark, and dedicated analysis tables with their own writer role. Chosen by the reviewer on 2026-12-22; see [ADR-0022](docs/adr/0022-run-post-storage-workflows-in-an-optional-prefect-bundle.md), [ADR-0023](docs/adr/0023-poll-closed-windows-with-a-per-asset-watermark.md) and [ADR-0024](docs/adr/0024-store-analysis-results-in-dedicated-tables.md).
 
