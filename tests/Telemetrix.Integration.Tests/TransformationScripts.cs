@@ -22,9 +22,14 @@ internal sealed class TransformationScripts : IDisposable
         var file = label.Replace('-', '_') + ".py";
         File.WriteAllText(System.IO.Path.Combine(Path, file), $"def transform(batch, context):\n{body}\n");
         transformations[label] = new JsonObject { ["script"] = file, ["outputs"] = outputs };
-        File.WriteAllText(System.IO.Path.Combine(Path, "registry.json"),
-            new JsonObject { ["transformations"] = transformations.DeepClone() }.ToJsonString());
+        SaveRegistry();
         return this;
+    }
+
+    public void Edit(string label, Action<JsonNode> change)
+    {
+        change(transformations[label]!);
+        SaveRegistry();
     }
 
     public void Replace(string file, string source) => File.WriteAllText(System.IO.Path.Combine(Path, file), source);
@@ -38,8 +43,16 @@ internal sealed class TransformationScripts : IDisposable
             ?? (OperatingSystem.IsWindows() ? "python" : "python3")
     };
 
+    private void SaveRegistry() => File.WriteAllText(System.IO.Path.Combine(Path, "registry.json"),
+        new JsonObject { ["transformations"] = transformations.DeepClone() }.ToJsonString());
+
     public void Dispose()
     {
-        if (Directory.Exists(Path)) Directory.Delete(Path, true);
+        for (var attempt = 0; Directory.Exists(Path); attempt++)
+        {
+            try { Directory.Delete(Path, true); }
+            // Windows keeps the folder until the stopped Python worker, whose working folder it is, has gone.
+            catch (IOException) when (attempt < 50) { Thread.Sleep(100); }
+        }
     }
 }

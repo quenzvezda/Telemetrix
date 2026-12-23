@@ -215,7 +215,7 @@ public class DeadLetterReplayTests
     {
         await using var review = await ReviewAsync(TimeSpan.FromMinutes(4));
         var (environment, ct) = (review.Environment, review.Token);
-        await TransformationStorageTests.ApplyTransformationMigrationAsync(environment.Source, ct);
+        await TransformationStorageTests.ApplyTransformationMigrationsAsync(environment.Source, ct);
         using var scripts = new TransformationScripts();
         var working = await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "transformations", "celsius_to_fahrenheit.py"), ct);
         scripts.Replace("celsius_to_fahrenheit.py", "def transform(batch, context):\n    raise ValueError('sensor map missing')\n");
@@ -255,6 +255,12 @@ public class DeadLetterReplayTests
             var succeeded = await RunAsync();
             Assert.Equal(("succeeded", 1, TransformationPipelineTests.Version(scripts, "celsius_to_fahrenheit.py")), succeeded);
             Assert.NotEqual(failed.Version, succeeded.Version);
+            // The live run and the first replay failed; both stay on record behind the third run (ADR-0030).
+            var numbers = (await connection.QueryAsync<(int, string, bool)>(new CommandDefinition("""
+                SELECT run_number, script_version, replay_id IS NOT NULL FROM transformation_run_history
+                UNION ALL SELECT run_number, script_version, replay_id IS NOT NULL FROM transformation_run ORDER BY 1
+                """, cancellationToken: ct))).ToArray();
+            Assert.Equal([(1, failed.Version, false), (2, failed.Version, true), (3, succeeded.Version, true)], numbers);
             Assert.Equal([("Humidity", 60d), ("Temperature", 25d), ("TemperatureF", 77d)], (await connection.QueryAsync<(string, double)>(new CommandDefinition(
                 "SELECT t.name, m.value FROM measurement m JOIN tag t USING (tag_id) ORDER BY t.name", cancellationToken: ct))).ToArray());
             // A succeeded run is final, also for a forced replay.

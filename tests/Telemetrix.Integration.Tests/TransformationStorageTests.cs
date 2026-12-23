@@ -26,17 +26,22 @@ public class TransformationStorageTests
         await using var source = NpgsqlDataSource.Create(database.GetConnectionString());
         await RollupMigrationTests.InitializeAsync(source, ct);
         var runs = new TransformationRunStore(source);
-        Assert.False(await runs.SchemaReadyAsync(ct));
+        Assert.Equal("deploy/sql/migrations/003_transformations.sql", await runs.MissingMigrationAsync(ct));
+        await using var connection = await source.OpenConnectionAsync(ct);
+        var constraints = new List<long>();
 
         for (var run = 0; run < 2; run++)
         {
             var result = await database.ExecAsync(["/bin/sh", "-c", "PGUSER=postgres PGDATABASE=postgres /bin/sh /migrate.sh"], ct);
             Assert.True(result.ExitCode == 0, result.Stderr);
             Assert.Contains("Applying 003_transformations.sql", result.Stdout);
+            Assert.Contains("Applying 007_transformation_lineage.sql", result.Stdout);
+            constraints.Add(await connection.ExecuteScalarAsync<long>(new CommandDefinition(
+                "SELECT count(*) FROM pg_constraint WHERE conrelid::regclass::text LIKE 'transformation%'", cancellationToken: ct)));
         }
 
-        Assert.True(await runs.SchemaReadyAsync(ct));
-        await using var connection = await source.OpenConnectionAsync(ct);
+        Assert.Null(await runs.MissingMigrationAsync(ct));
+        Assert.Equal(constraints[0], constraints[1]);
         Assert.Equal(7, await connection.ExecuteScalarAsync<long>(new CommandDefinition(
             "SELECT count(*) FROM tag WHERE derived_by IS NULL", cancellationToken: ct)));
     }
@@ -129,15 +134,19 @@ public class TransformationStorageTests
         await database.StartAsync(ct);
         await using var source = NpgsqlDataSource.Create(database.GetConnectionString());
         await RollupMigrationTests.InitializeAsync(source, ct);
-        await ApplyTransformationMigrationAsync(source, ct);
+        await ApplyTransformationMigrationsAsync(source, ct);
         return database;
     }
 
-    internal static async Task ApplyTransformationMigrationAsync(NpgsqlDataSource source, CancellationToken ct)
+    // Everything that scripting needs.
+    internal static async Task ApplyTransformationMigrationsAsync(NpgsqlDataSource source, CancellationToken ct)
     {
-        await using var command = source.CreateCommand(await File.ReadAllTextAsync(
-            Path.Combine(AppContext.BaseDirectory, "sql", "migrations", "003_transformations.sql"), ct));
-        await command.ExecuteNonQueryAsync(ct);
+        foreach (var migration in new[] { "003_transformations.sql", "007_transformation_lineage.sql" })
+        {
+            await using var command = source.CreateCommand(await File.ReadAllTextAsync(
+                Path.Combine(AppContext.BaseDirectory, "sql", "migrations", migration), ct));
+            await command.ExecuteNonQueryAsync(ct);
+        }
     }
 
     private static TransformationRecord Record(string version, int derivedTagId, double first, double second) => new(
