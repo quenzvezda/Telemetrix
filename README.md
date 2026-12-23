@@ -18,6 +18,8 @@ M11 (in review, [issue #8](https://github.com/quenzvezda/Telemetrix/issues/8)) a
 
 M12 (in review, [issue #9](https://github.com/quenzvezda/Telemetrix/issues/9)) adds an optional, self-hosted Prefect bundle that runs Python analysis on stored telemetry, with an outlier summary as the example. It is verified in CI but not yet by hand on the running pipeline; see [deploy/workflows](deploy/workflows/README.md) and the [M12 review](docs/m12-review.md).
 
+M13 (in progress, [issue #11](https://github.com/quenzvezda/Telemetrix/issues/11)) lets operators inspect what the Transformer set aside and replay it after fixing the cause, with a record of who replayed what and what was stored. Replay is off by default; see [dead letters](docs/dead-letters.md).
+
 See the [roadmap](ROADMAP.md) for progress and the [design document](docs/plant-telemetry-pipeline.md) for requirements.
 
 ## Architecture
@@ -343,6 +345,9 @@ failures are retried with backoff until success or shutdown. Invalid envelopes g
 to DLQ with their original key/payload and error/origin headers before committing.
 Kafka replay is safe because `(tag_id, time)` is unique (ADR-0003).
 
+To see what was rejected and to replay it after adding a Tag or fixing a script, use the
+`dead-letters` command described in [Inspect and replay dead letters](docs/dead-letters.md).
+
 #### Verify Transformer crash recovery
 
 With Docker running, execute the bounded, deterministic M4 check:
@@ -481,6 +486,7 @@ docker compose -f deploy/docker-compose.yml ps -a
 | [deploy/](deploy/) | Compose stack, database initialization, and Grafana provisioning |
 | [deploy/transformations/](deploy/transformations/README.md) | Python transformation registry, four example scripts and the script contract |
 | [deploy/workflows/](deploy/workflows/README.md) | Optional Prefect bundle for post-storage analysis: runner, example flow and tests |
+| [docs/dead-letters.md](docs/dead-letters.md) | Operator guide: inspect dead letters and replay them after a fix |
 | [sdk/python/](sdk/python/README.md) | Read-only Python Query SDK `telemetrix-query`, its tests and examples |
 | [Design](docs/plant-telemetry-pipeline.md) | Architecture, data model, and FR/NFR requirements |
 | [Domain glossary](CONTEXT.md) | Shared vocabulary for samples, batches, assets, tags, quality, and gaps |
