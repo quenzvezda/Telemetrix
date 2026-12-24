@@ -46,19 +46,19 @@ Four things change even if nobody reads lineage:
 
 ## 4. Automated evidence
 
-**Not verified yet:** nothing has run on a real TimescaleDB or in the container image. The branch has to be pushed first, because CI runs on pull requests.
+[CI run 52](https://github.com/quenzvezda/Telemetrix/actions/runs/51382177209) on commit `4f187ba`: all eleven checks passed. The first run on the pull request failed because `CrashAndScriptChangeNeitherDuplicateNorMixDerivedResults` had an ambiguous join in its own query. Only that query had to change.
 
-| Checked on the development machine | Result |
+| Job | What it shows |
 | --- | --- |
-| Release build | 0 warnings, 0 errors |
-| Unit tests of all .NET projects and of the SDK | 432 and 63 passed |
-| Lineage tests (12), storage and migration tests of M10 and M13, SDK lineage tests (20) | passed on PostgreSQL 17.5 compiled to WebAssembly, with the TimescaleDB functions imitated |
-| `scripts/Test-M14Lineage.ps1` | passed with the real Transformer, Python worker and SDK, an imitated broker and the same PostgreSQL |
-| Transforming 500 Samples, p95 of 200 runs | 7.8 ms for `celsius-to-fahrenheit`, 6.2 ms for `pump-cleaning` (6.8 and 5.6 ms in M10) |
-| Storing 500 raw and 500 derived Samples, median of 100 runs | 25.1 ms with lineage, 21.0 ms without |
-| OpenSpec, strict | valid |
+| `build-test` | Release build with zero warnings, the unit tests, and the integration tests on a real Kafka and TimescaleDB. Eleven of them are new: both examples from Batch to source Sample, two script versions, a stop before and after the storage commit, a refused transaction, two Batches with the same Sample, a run that was deleted by hand, replaced runs in order, unusual input, a database without migration 007, expired evidence, and the cost of lineage. The crash and replay tests check the lineage as well. All migrations apply twice, and the reader role can read the new tables |
+| `python-sdk` on Python 3.11 and 3.13 | `lineage()` from the installed wheel: converted, held and raw values, every reason for missing evidence, a replaced run, a missing migration, a reader that cannot delete lineage, and the example with and without `--reproduce` |
+| `lineage-review` | `scripts/Test-M14Lineage.ps1`: image build, the refused start without migration 007, set-up from the guide, both examples with the calculation repeated, a second script version, the documented SQL, refused changes, expired input, no password in the log |
+| `replay-review`, `delivery-review`, `edge-review`, `workflows-review`, `python-workflows` | What earlier milestones built still works. The workflows run with version 0.2 of the SDK |
 
-What CI adds: hypertable and retention policy, the reader login, the crash and replay tests with a real Kafka, both Python versions of the SDK, the container image, and the storage times on TimescaleDB, which the job prints on its summary page.
+| Measured | Result |
+| --- | --- |
+| Storing 500 raw and 500 derived Samples, median of 100 runs on the development machine with PostgreSQL 17.5 compiled to WebAssembly | 25.1 ms with lineage, 21.0 ms without. On TimescaleDB, `build-test` fails when the median exceeds 100 ms or lineage adds more than 25 ms; the summary page of the run shows the times to those who are signed in |
+| Transforming 500 Samples on the development machine, p95 of 200 runs | 7.8 ms for `celsius-to-fahrenheit`, 6.2 ms for `pump-cleaning` (6.8 and 5.6 ms in M10) |
 
 ## 5. Manual checks
 

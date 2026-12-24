@@ -46,7 +46,7 @@ public class LineageCostTests
         without.Sort();
         var report = string.Create(CultureInfo.InvariantCulture, $"Storing {Samples} raw and {Samples} derived Samples, {Runs} runs each: with lineage p50={with[Runs / 2]:F1} ms p95={with[Runs * 95 / 100 - 1]:F1} ms, without p50={without[Runs / 2]:F1} ms p95={without[Runs * 95 / 100 - 1]:F1} ms; evidence {record.Evidence!.Input.Length + record.Evidence.Output.Length} bytes as JSON");
         TestContext.Current.TestOutputHelper?.WriteLine(report);
-        // Shown on the page of the CI run, where the log needs a login.
+        // Shown on the summary page of the CI run, for those who are signed in.
         if (Environment.GetEnvironmentVariable("GITHUB_STEP_SUMMARY") is { Length: > 0 } summary)
             await File.AppendAllTextAsync(summary, report + "\n\n", ct);
         // 5,000 Samples per second are ten such Batches, so one has 100 ms for everything.
