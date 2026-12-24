@@ -16,6 +16,11 @@ public sealed record TransformationRecord(string Label, string AssetId, string? 
     public const string UnknownLabel = "unknown-label";
     public const string OutputTagConflict = "output-tag-conflict";
 
+    // Null for a label that is not registered.
+    public TransformationDefinition? Definition { get; init; }
+    // When the script was called. It is stored later, and much later when the database was down.
+    public DateTimeOffset? CalculatedAt { get; init; }
+    public RunEvidence? Evidence { get; init; }
     public int OutputCount => Derived.Count;
     public string Outcome => Reason ?? Succeeded;
     public TransformationFailure? Failure => Status == Failed ? new(Label, ScriptVersion, Reason ?? "", Error ?? "") : null;
@@ -32,7 +37,7 @@ public sealed record TransformationResult(TransformationRecord? Record, Transfor
 internal static class TransformationLog
 {
     public static void LogTransformation(this ILogger logger, Guid batchId, TransformationRecord run) =>
-        logger.LogInformation("Transformation {Label} {ScriptVersion} for batch {BatchId}: outcome={Outcome}, inputs={InputCount}, unchanged={UnchangedCount}, modified={ModifiedCount}, flagged={FlaggedCount}, rejected={RejectedCount}, outputs={OutputCount}, durationMs={DurationMs}, error={Error}",
+        logger.LogInformation("Transformation {Label} {ScriptVersion} for batch {BatchId}: outcome={Outcome}, inputs={InputCount}, unchanged={UnchangedCount}, modified={ModifiedCount}, flagged={FlaggedCount}, rejected={RejectedCount}, outputs={OutputCount}, durationMs={DurationMs}, definition={DefinitionId}, error={Error}",
             run.Label, run.ScriptVersion, batchId, run.Outcome, run.InputCount, run.UnchangedCount, run.ModifiedCount,
-            run.FlaggedCount, run.RejectedCount, run.OutputCount, Math.Round(run.DurationMs, 3), run.Error);
+            run.FlaggedCount, run.RejectedCount, run.OutputCount, Math.Round(run.DurationMs, 3), run.Definition?.Id, run.Error);
 }

@@ -11,7 +11,9 @@ import json
 import os
 import platform
 import sys
+import sysconfig
 import traceback
+from importlib import metadata
 
 CONTRACT_VERSION = 1
 MAX_MESSAGE = 1024
@@ -31,8 +33,7 @@ def main():
     requests = io.TextIOWrapper(sys.stdin.buffer, encoding="utf-8")
 
     apply_memory_limit(args.memory_limit_mb)
-    send(protocol, {"ok": True, "ready": True, "contractVersion": CONTRACT_VERSION,
-                    "python": platform.python_version()})
+    send(protocol, {"ok": True, "ready": True, "contractVersion": CONTRACT_VERSION, "runtime": describe_runtime()})
 
     entries = {}
     for line in requests:
@@ -57,6 +58,25 @@ def apply_memory_limit(megabytes):
         resource.setrlimit(resource.RLIMIT_AS, (limit, limit))
     except (ImportError, ValueError, OSError) as error:
         print(f"memory limit not applied: {error}", file=sys.stderr)
+
+
+def describe_runtime():
+    """What can change a result besides the script: recorded with every run (ADR-0029)."""
+    packages = {}
+    for distribution in metadata.distributions():
+        try:
+            name, version = distribution.metadata.get("Name"), distribution.metadata.get("Version")
+        except Exception as error:
+            # A damaged package must not keep the scripts that do not use it from running.
+            print(f"package metadata not readable: {error}", file=sys.stderr)
+            continue
+        if name:
+            # The same package can be installed twice; the first one on the path is the one that is imported.
+            packages.setdefault(name, version)
+    return {"python": platform.python_version(), "implementation": platform.python_implementation(),
+            # Not platform.platform(): the kernel in it changes without a deployment and does not affect a result.
+            "platform": "-".join(part for part in (sysconfig.get_platform(), "".join(platform.libc_ver())) if part),
+            "packages": dict(sorted(packages.items()))}
 
 
 def load(entries, request):
@@ -93,14 +113,17 @@ def transform(entries, request, max_output_samples):
 
 
 def failure(reason, message):
-    return {"ok": False, "reason": reason, "message": message[-MAX_MESSAGE:]}
+    # An error can quote text that is not valid Unicode, such as a badly decoded file name.
+    text = message.encode("utf-8", "replace").decode("utf-8")
+    return {"ok": False, "reason": reason, "message": text[-MAX_MESSAGE:]}
 
 
 def send(protocol, response):
     try:
-        line = json.dumps(response, allow_nan=False, separators=(",", ":"))
+        line = json.dumps(response, allow_nan=False, ensure_ascii=False, separators=(",", ":"))
+        line.encode("utf-8")
     except (TypeError, ValueError, RecursionError) as error:
-        # NaN, infinity and non-JSON objects in a result are malformed output.
+        # NaN, infinity, non-JSON objects and text that is not valid Unicode in a result are malformed output.
         line = json.dumps(failure("malformed-output", f"result is not valid JSON: {error}"))
     protocol.write(line + "\n")
     protocol.flush()

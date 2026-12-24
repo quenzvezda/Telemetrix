@@ -64,7 +64,7 @@ ORDER BY a.window_start DESC, t.asset_id, t.name;
 SELECT * FROM analysis_watermark ORDER BY asset_id;
 ```
 
-`flow_run_id` in a result is the id of the run that computed it, as shown in the UI.
+`flow_run_id` in a result is the id of the run that computed it, as shown in the UI. How a result, or a Measurement in its window, came about is explained in [where a Measurement comes from](../../docs/lineage.md#results-of-workflows).
 
 ### Which windows a run processes
 

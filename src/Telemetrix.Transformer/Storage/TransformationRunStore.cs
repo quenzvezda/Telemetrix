@@ -18,15 +18,18 @@ public sealed class TransformationRunStore(NpgsqlDataSource dataSource) : ITrans
             ? new TransformationFailure(label, row.ScriptVersion, row.Reason ?? "", row.Error ?? "") : null);
     }
 
-    public async Task<bool> SchemaReadyAsync(CancellationToken cancellationToken)
+    public async Task<string?> MissingMigrationAsync(CancellationToken cancellationToken)
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
-        return await connection.ExecuteScalarAsync<bool>(new CommandDefinition("""
+        var (transformations, lineage) = await connection.QuerySingleAsync<(bool, bool)>(new CommandDefinition("""
             SELECT to_regclass('transformation_run') IS NOT NULL
                AND to_regclass('sample_disposition') IS NOT NULL
                AND EXISTS (SELECT 1 FROM information_schema.columns
-                           WHERE table_name = 'tag' AND column_name = 'derived_by')
+                           WHERE table_name = 'tag' AND column_name = 'derived_by'),
+                   to_regclass('transformation_evidence') IS NOT NULL
             """, cancellationToken: cancellationToken));
+        return !transformations ? "deploy/sql/migrations/003_transformations.sql"
+            : !lineage ? "deploy/sql/migrations/007_transformation_lineage.sql" : null;
     }
 
     private sealed record Row(string Status, string? ScriptVersion, string? Reason, string? Error);

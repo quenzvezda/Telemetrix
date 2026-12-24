@@ -18,7 +18,9 @@ M11 (in review, [issue #8](https://github.com/quenzvezda/Telemetrix/issues/8)) a
 
 M12 (in review, [issue #9](https://github.com/quenzvezda/Telemetrix/issues/9)) adds an optional, self-hosted Prefect bundle that runs Python analysis on stored telemetry, with an outlier summary as the example. It is verified in CI but not yet by hand on the running pipeline; see [deploy/workflows](deploy/workflows/README.md) and the [M12 review](docs/m12-review.md).
 
-M13 (in progress, [issue #11](https://github.com/quenzvezda/Telemetrix/issues/11)) lets operators inspect what the Transformer set aside and replay it after fixing the cause, with a record of who replayed what and what was stored. Replay is off by default; see [dead letters](docs/dead-letters.md).
+M13 (in review, [issue #11](https://github.com/quenzvezda/Telemetrix/issues/11)) lets operators inspect what the Transformer set aside and replay it after fixing the cause, with a record of who replayed what and what was stored. Replay is off by default; see [dead letters](docs/dead-letters.md).
+
+M14 (in review, [issue #13](https://github.com/quenzvezda/Telemetrix/issues/13)) traces a stored Measurement back to its Batch, source Samples, script version and parameters, and can calculate it again. It is recorded with every Python transformation and read through the Query SDK; see [where a Measurement comes from](docs/lineage.md).
 
 See the [roadmap](ROADMAP.md) for progress and the [design document](docs/plant-telemetry-pipeline.md) for requirements.
 
@@ -487,6 +489,7 @@ docker compose -f deploy/docker-compose.yml ps -a
 | [deploy/transformations/](deploy/transformations/README.md) | Python transformation registry, four example scripts and the script contract |
 | [deploy/workflows/](deploy/workflows/README.md) | Optional Prefect bundle for post-storage analysis: runner, example flow and tests |
 | [docs/dead-letters.md](docs/dead-letters.md) | Operator guide: inspect dead letters and replay them after a fix |
+| [docs/lineage.md](docs/lineage.md) | Guide: where a Measurement comes from, why it has its Quality, and how to calculate it again |
 | [sdk/python/](sdk/python/README.md) | Read-only Python Query SDK `telemetrix-query`, its tests and examples |
 | [Design](docs/plant-telemetry-pipeline.md) | Architecture, data model, and FR/NFR requirements |
 | [Domain glossary](CONTEXT.md) | Shared vocabulary for samples, batches, assets, tags, quality, and gaps |

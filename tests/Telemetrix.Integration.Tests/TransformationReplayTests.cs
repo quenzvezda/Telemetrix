@@ -30,7 +30,7 @@ public class TransformationReplayTests
         var ct = deadline.Token;
         await using var environment = new DeliveryTestEnvironment();
         await environment.StartAsync(ct);
-        await TransformationStorageTests.ApplyTransformationMigrationAsync(environment.Source, ct);
+        await TransformationStorageTests.ApplyTransformationMigrationsAsync(environment.Source, ct);
         using var scripts = new TransformationScripts();
         var original = TransformationPipelineTests.Version(scripts, "celsius_to_fahrenheit.py");
         var crashed = TransformationPipelineTests.Batch(0, "Tank01", "celsius-to-fahrenheit", ("Temperature", 25), ("Temperature", 30));
@@ -70,6 +70,12 @@ public class TransformationReplayTests
             Assert.Equal(2, runs.Count);
             Assert.Equal(afterDatabaseCommit ? original : changed, runs[crashed.BatchId].Version);
             Assert.Equal(changed, runs[following.BatchId].Version);
+            // Lineage is written with the Measurements, so it names the version that calculated them.
+            var lineage = (await connection.QueryAsync<(Guid BatchId, string Version)>(new CommandDefinition("""
+                SELECT batch_id, d.script_version FROM transformation_run r JOIN transformation_evidence e USING (batch_id, label)
+                JOIN transformation_definition d USING (definition_id)
+                """, cancellationToken: ct))).ToDictionary(run => run.BatchId, run => run.Version);
+            Assert.Equal(runs.ToDictionary(run => run.Key, run => run.Value.Version), lineage);
             // Derived rows keep source timestamps and per-Asset order; one version per Batch.
             var derived = (await connection.QueryAsync<(DateTime Time, double Value)>(new CommandDefinition("""
                 SELECT m.time, m.value FROM measurement m JOIN tag t USING (tag_id)

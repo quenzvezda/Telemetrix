@@ -63,6 +63,7 @@ public class TransformationRegistryTests
     [InlineData("inverted-range", "must not exceed")]
     [InlineData("unknown-property", "unknown property")]
     [InlineData("parameters-array", "parameters must be a JSON object")]
+    [InlineData("parameters-nul", "must not contain a NUL")]
     [InlineData("no-registry", "does not exist")]
     public void InvalidEntriesFailWithAMessageNamingTheProblem(string kind, string expected)
     {
@@ -79,6 +80,7 @@ public class TransformationRegistryTests
             "inverted-range" => new { script = "ok.py", outputs = new { LevelNorm = new { unit = "1", minValid = 1, maxValid = 0 } } },
             "unknown-property" => new { script = "ok.py", executable = "/bin/sh" },
             "parameters-array" => new { script = "ok.py", parameters = new[] { 1 } },
+            "parameters-nul" => new { script = "ok.py", parameters = new { tags = new[] { new { separator = "a\0b" } } } },
             _ => new { script = "ok.py" }
         };
         if (kind != "no-registry")

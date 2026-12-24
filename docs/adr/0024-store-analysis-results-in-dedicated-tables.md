@@ -20,4 +20,4 @@ A window without Measurements writes nothing, so results outlive the 30-day raw 
 
 ## Consequences
 
-Migration 005 requires migration 004. The Query SDK has no methods for these tables yet; consumers read them with SQL. They have no retention policy: seven Tags with five-minute windows produce about 2,000 rows a day. Whether these results share the lineage model of issue #13 is decided there.
+Migration 005 requires migration 004. The Query SDK has no methods for these tables yet; consumers read them with SQL. They have no retention policy: seven Tags with five-minute windows produce about 2,000 rows a day. These results do not share the lineage model of issue #13 (ADR-0031).

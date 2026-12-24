@@ -18,7 +18,7 @@ public class TransformationPipelineTests
         var ct = deadline.Token;
         await using var environment = new DeliveryTestEnvironment();
         await environment.StartAsync(ct);
-        await TransformationStorageTests.ApplyTransformationMigrationAsync(environment.Source, ct);
+        await TransformationStorageTests.ApplyTransformationMigrationsAsync(environment.Source, ct);
         using var scripts = new TransformationScripts()
             .Add("explode", "    return 1 / 0")
             .Add("slow", "    import time\n    time.sleep(30)")

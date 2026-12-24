@@ -81,6 +81,22 @@ _Avoid_: Virtual tag, computed tag
 What a transformation decided about one input sample: unchanged, modified, flagged or rejected.
 _Avoid_: Verdict, status
 
+**Run**:
+One stored execution of a transformation on one batch, with its result or its failure. A batch has one run per label; a replay may put a new run in the place of a failed one.
+_Avoid_: Execution, job, attempt (an attempt is a replay)
+
+**Definition**:
+Everything besides the batch that decides a run: script version, parameters, declared outputs, contract version and Python runtime. Named by the digest of its content and shared by all runs that used it.
+_Avoid_: Config, manifest, profile
+
+**Evidence**:
+The input a script received and what was derived from it, stored for one succeeded run and dropped with its measurements.
+_Avoid_: Snapshot, audit log, payload
+
+**Lineage**:
+The trail from a measurement to its batch, its source samples, and the run and definition behind it.
+_Avoid_: Provenance, history, trace
+
 **Dead-letter**:
 What the transformer could not process, set aside with the reason instead of blocking the stream: a whole batch, the samples of unknown tags, or the samples of a failed transformation. Its scope says which.
 _Avoid_: Error queue, poison message

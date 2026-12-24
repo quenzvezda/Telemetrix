@@ -8,7 +8,8 @@ using Microsoft.Extensions.Options;
 
 namespace Telemetrix.Transformer.Scripting;
 
-public sealed record RuntimeResponse(string? FailureReason, string? Message, JsonElement Result)
+// Environment is the process that answered, or that failed to.
+public sealed record RuntimeResponse(string? FailureReason, string? Message, JsonElement Result, WorkerEnvironment? Environment = null)
 {
     public static RuntimeResponse Failed(string reason, string message) => new(reason, message, default);
 }
@@ -36,6 +37,7 @@ public sealed class PythonWorker(IOptions<TransformationOptions> options, Transf
     private readonly SemaphoreSlim gate = new(1, 1);
     private readonly TimeProvider clock = timeProvider ?? TimeProvider.System;
     private Process? process;
+    private WorkerEnvironment? environment;
 
     public static string RunnerPath => Path.Combine(AppContext.BaseDirectory, "Scripting", "telemetrix_runner.py");
 
@@ -53,31 +55,7 @@ public sealed class PythonWorker(IOptions<TransformationOptions> options, Transf
         try
         {
             await EnsureStartedAsync(cancellationToken);
-            var request = new ArrayBufferWriter<byte>();
-            using (var writer = new Utf8JsonWriter(request))
-            {
-                writer.WriteStartObject();
-                writer.WriteString("op", "transform");
-                writer.WriteString("label", transformation.Label);
-                writer.WritePropertyName("batch");
-                writer.WriteRawValue(batch.Span, skipInputValidation: true);
-                writer.WritePropertyName("context");
-                writer.WriteRawValue(context.Span, skipInputValidation: true);
-                writer.WriteEndObject();
-            }
-            var exchange = await ExchangeAsync(Utf8.GetString(request.WrittenSpan), TimeSpan.FromMilliseconds(options.Value.TimeoutMs),
-                cancellationToken);
-            if (exchange.Failure is { } failure) return failure;
-            using var response = exchange.Response!;
-            var root = response.RootElement;
-            if (root.TryGetProperty("ok", out var ok) && ok.ValueKind == JsonValueKind.True
-                && root.TryGetProperty("result", out var result))
-                return new RuntimeResponse(null, null, result.Clone());
-            var reason = root.TryGetProperty("reason", out var value) ? value.GetString() : null;
-            var message = root.TryGetProperty("message", out var text) ? text.GetString() ?? "" : "";
-            if (reason is ScriptError or MalformedOutput) return RuntimeResponse.Failed(reason, message);
-            Stop();
-            return RuntimeResponse.Failed(WorkerCrashed, $"Unexpected runner response {reason}: {message}");
+            return await AskAsync(transformation, batch, context, cancellationToken) with { Environment = environment };
         }
         finally { gate.Release(); }
     }
@@ -86,6 +64,36 @@ public sealed class PythonWorker(IOptions<TransformationOptions> options, Transf
     {
         Stop();
         gate.Dispose();
+    }
+
+    private async Task<RuntimeResponse> AskAsync(RegisteredTransformation transformation, ReadOnlyMemory<byte> batch,
+        ReadOnlyMemory<byte> context, CancellationToken cancellationToken)
+    {
+        var request = new ArrayBufferWriter<byte>();
+        using (var writer = new Utf8JsonWriter(request))
+        {
+            writer.WriteStartObject();
+            writer.WriteString("op", "transform");
+            writer.WriteString("label", transformation.Label);
+            writer.WritePropertyName("batch");
+            writer.WriteRawValue(batch.Span, skipInputValidation: true);
+            writer.WritePropertyName("context");
+            writer.WriteRawValue(context.Span, skipInputValidation: true);
+            writer.WriteEndObject();
+        }
+        var exchange = await ExchangeAsync(Utf8.GetString(request.WrittenSpan), TimeSpan.FromMilliseconds(options.Value.TimeoutMs),
+            cancellationToken);
+        if (exchange.Failure is { } failure) return failure;
+        using var response = exchange.Response!;
+        var root = response.RootElement;
+        if (root.TryGetProperty("ok", out var ok) && ok.ValueKind == JsonValueKind.True
+            && root.TryGetProperty("result", out var result))
+            return new RuntimeResponse(null, null, result.Clone());
+        var reason = root.TryGetProperty("reason", out var value) ? value.GetString() : null;
+        var message = root.TryGetProperty("message", out var text) ? text.GetString() ?? "" : "";
+        if (reason is ScriptError or MalformedOutput) return RuntimeResponse.Failed(reason, message);
+        Stop();
+        return RuntimeResponse.Failed(WorkerCrashed, $"Unexpected runner response {reason}: {message}");
     }
 
     private async Task EnsureStartedAsync(CancellationToken cancellationToken)
@@ -136,8 +144,10 @@ public sealed class PythonWorker(IOptions<TransformationOptions> options, Transf
         {
             if (!ready.RootElement.TryGetProperty("contractVersion", out var version) || version.GetInt32() != 1)
                 throw Unavailable("The Python worker does not speak transformation contract version 1.");
+            environment = new WorkerEnvironment(ready.RootElement.GetProperty("runtime").Clone(),
+                TransformationDefinition.Digest(await File.ReadAllBytesAsync(RunnerPath, cancellationToken)));
             logger.LogInformation("Started Python worker {ProcessId} with Python {PythonVersion}",
-                started.Id, ready.RootElement.GetProperty("python").GetString());
+                started.Id, environment.Runtime.GetProperty("python").GetString());
         }
 
         foreach (var transformation in registry.All)

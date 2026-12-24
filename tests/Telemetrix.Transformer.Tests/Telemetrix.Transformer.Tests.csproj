@@ -2,6 +2,7 @@
 
   <ItemGroup>
     <None Include="..\..\deploy\transformations\**\*" Link="transformations\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\sdk\python\tests\recorded_runs.json" Link="sdk\recorded_runs.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

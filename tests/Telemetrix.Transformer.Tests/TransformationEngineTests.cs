@@ -110,6 +110,31 @@ public class TransformationEngineTests : IDisposable
         Assert.Equal(kind == "missing", record.ScriptVersion is null);
     }
 
+    // PostgreSQL refuses a NUL in text, so the Batch would be stored on no delivery and hold up the stream.
+    [Theory]
+    [InlineData(null)]
+    [InlineData("""{"samples":[{"tag":"a\u0000b"}]}""")]
+    public async Task ErrorThatQuotesANulCanBeStored(string? result)
+    {
+        var runtime = result is null ? new Runtime(null, PythonWorker.ScriptError, "ValueError: a\0b") : new Runtime(result);
+
+        var record = await Engine(runtime).TransformAsync(Batch(), "convert", Inputs(), Validated(), TestContext.Current.CancellationToken);
+
+        Assert.Equal(TransformationRecord.Failed, record.Status);
+        Assert.Contains("a\uFFFDb", record.Error, StringComparison.Ordinal);
+        Assert.DoesNotContain('\0', record.Error!);
+    }
+
+    [Fact]
+    public async Task LongErrorIsNotCutInTheMiddleOfACharacter()
+    {
+        var runtime = new Runtime(null, PythonWorker.ScriptError, string.Concat(Enumerable.Repeat("\ud83d\ude00", 600)) + "!");
+
+        var record = await Engine(runtime).TransformAsync(Batch(), "convert", Inputs(), Validated(), TestContext.Current.CancellationToken);
+
+        Assert.Equal(string.Concat(Enumerable.Repeat("\ud83d\ude00", 511)) + "!", record.Error);
+    }
+
     [Fact]
     public async Task UnavailableRuntimePropagatesSoTheOffsetIsHeld()
     {

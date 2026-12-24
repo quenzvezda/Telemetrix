@@ -21,3 +21,5 @@ Samples that were rejected for an unknown Tag are stored as raw Measurements whe
 ## Consequences
 
 A script that fails for every Batch copies every labeled Batch of that Asset to the dead-letter topic until it is fixed, for 30 days each. After the run row is replaced, the earlier failure stays visible in the dead letter, for as long as Kafka keeps it.
+
+Extended by ADR-0030: the replaced run is also kept in the database.

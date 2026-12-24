@@ -72,7 +72,10 @@ def database() -> Iterator[Database]:
         with db.admin() as admin:
             admin.execute("CREATE DATABASE bare")
             admin.execute("CREATE DATABASE foreign_db")
+            admin.execute("CREATE DATABASE lineage")
         _psql(container, "bare", "-f", "/sql/init.sql")
+        _psql(container, "lineage", "-f", "/sql/init.sql")
+        _exec(container, ["/bin/sh", "-c", "PGUSER=postgres PGDATABASE=lineage /bin/sh /migrate.sh"])
         _create_logins(db)
         _seed(db)
         yield db
